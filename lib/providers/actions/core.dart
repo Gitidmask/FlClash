@@ -7,32 +7,20 @@ Future<String?> _windowsInterfaceError(
   if (!system.isWindows) {
     return null;
   }
-  final interfaceNames = <String>{};
-  if (config.interfaceNameMode == InterfaceNameMode.custom) {
-    final interfaceName = config.interfaceName.trim();
-    if (interfaceName.isEmpty) {
-      return currentAppLocalizations.networkInterfaceNotSelected;
-    }
-    interfaceNames.add(interfaceName);
-  }
-  if (tailscale.enabled) {
-    final interfaceName = tailscale.interfaceName.trim();
-    if (interfaceName.isNotEmpty) {
-      interfaceNames.add(interfaceName);
-    }
-  }
-  if (interfaceNames.isEmpty) {
+  final check = await checkNetworkBinding(config: config, tailscale: tailscale);
+  return _networkBindingMessage(check);
+}
+
+String? _networkBindingMessage(NetworkBindingCheck check) {
+  if (check.isHealthy) {
     return null;
   }
-
-  final interfaces = await getNetworkInterfaces();
-  final available = {for (final interface in interfaces) interface.name};
-  for (final interfaceName in interfaceNames) {
-    if (!available.contains(interfaceName)) {
-      return currentAppLocalizations.networkInterfaceUnavailable(interfaceName);
-    }
+  if (check.selectionMissing) {
+    return currentAppLocalizations.networkInterfaceNotSelected;
   }
-  return null;
+  return currentAppLocalizations.networkInterfaceUnavailable(
+    check.unavailableNames.join(', '),
+  );
 }
 
 @Riverpod(keepAlive: true)
@@ -41,6 +29,8 @@ class CoreAction extends _$CoreAction {
 
   int _requestedRestartRevision = 0;
   Future<bool>? _restartOperation;
+  bool _bindingOperationInProgress = false;
+  bool _bindingRecoveryRequested = false;
 
   @override
   void build() {}
@@ -60,10 +50,13 @@ class CoreAction extends _$CoreAction {
   Future<void> startCore() async {
     ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
     try {
-      final interfaceError = await windowsInterfaceError();
-      if (interfaceError != null) {
+      final bindingCheck = await _checkNetworkBinding();
+      if (!bindingCheck.isHealthy) {
+        _showBindingIssue(bindingCheck);
+        _bindingRecoveryRequested |=
+            ref.read(isStartProvider) || ref.read(appSettingProvider).autoRun;
         ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-        dialogs.showBanner(interfaceError, level: BannerLevel.error);
+        _showBindingBanner(bindingCheck);
         return;
       }
       final result = await startLifecycle();
@@ -84,9 +77,10 @@ class CoreAction extends _$CoreAction {
     return _core.restart();
   }
 
-  // Nothing in lib/ calls CoreController.stop(); only close() (app exit)
-  // supersedes a start/restart. statusFirst lets onCrash catch a crash
-  // during initCore itself (it early-returns unless status is connected).
+  // Application exit closes the controller. A lost required interface stops
+  // it, falling back to close when process ownership cannot be released.
+  // statusFirst lets onCrash catch a crash during initCore itself (it
+  // early-returns unless status is connected).
   Future<bool> _applyLifecycleResult(
     CoreLifecycleResult result, {
     bool statusFirst = false,
@@ -116,6 +110,9 @@ class CoreAction extends _$CoreAction {
   }
 
   Future<void> reportNetworkChange() async {
+    if (system.isWindows && !await enforceNetworkBinding()) {
+      return;
+    }
     if (ref.read(coreStatusProvider) != CoreStatus.connected) {
       return;
     }
@@ -126,6 +123,34 @@ class CoreAction extends _$CoreAction {
         'reportNetworkChange error: $error',
         logLevel: coreFailureLogLevel(error),
       );
+    }
+  }
+
+  Future<bool> enforceNetworkBinding() async {
+    if (!system.isWindows) {
+      return true;
+    }
+    final status = ref.read(coreStatusProvider);
+    final hasIssue = ref.read(networkBindingFailureProvider) != null;
+    if (status == CoreStatus.disconnected && !hasIssue) {
+      return true;
+    }
+    if (_bindingOperationInProgress) {
+      return !hasIssue;
+    }
+    _bindingOperationInProgress = true;
+    try {
+      final check = await _checkNetworkBinding();
+      if (check.isHealthy) {
+        if (hasIssue) {
+          await _resumeAfterBindingFailure();
+        }
+        return true;
+      }
+      await _stopForBindingFailure(check);
+      return false;
+    } finally {
+      _bindingOperationInProgress = false;
     }
   }
 
@@ -150,18 +175,120 @@ class CoreAction extends _$CoreAction {
   }
 
   @protected
-  Future<String?> windowsInterfaceError() {
-    return _windowsInterfaceError(
-      ref.read(patchClashConfigProvider),
-      ref.read(tailscaleSettingProvider),
-    );
+  Future<String?> windowsInterfaceError() async {
+    final check = await _checkNetworkBinding();
+    return _networkBindingMessage(check);
+  }
+
+  Future<NetworkBindingCheck> _checkNetworkBinding() async {
+    if (!system.isWindows) {
+      return const NetworkBindingCheck();
+    }
+    final config = ref.read(patchClashConfigProvider);
+    final tailscale = ref.read(tailscaleSettingProvider);
+    try {
+      return await checkNetworkBinding(config: config, tailscale: tailscale);
+    } catch (error) {
+      commonPrint.log(
+        'network binding check failed: $error',
+        logLevel: LogLevel.error,
+      );
+      final requiredNames = requiredNetworkInterfaceNames(
+        config: config,
+        tailscale: tailscale,
+      );
+      return NetworkBindingCheck(
+        selectionMissing:
+            config.interfaceNameMode == InterfaceNameMode.custom &&
+            config.interfaceName.trim().isEmpty,
+        unavailableNames: requiredNames,
+      );
+    }
+  }
+
+  void _showBindingIssue(NetworkBindingCheck check) {
+    ref
+        .read(networkBindingFailureProvider.notifier)
+        .show(
+          check.selectionMissing
+              ? const NetworkBindingIssue.notSelected()
+              : NetworkBindingIssue.unavailable(check.unavailableNames),
+        );
+  }
+
+  void _showBindingBanner(NetworkBindingCheck check) {
+    final message = _networkBindingMessage(check);
+    if (message != null) {
+      dialogs.showBanner(message, level: BannerLevel.error);
+    }
+  }
+
+  Future<void> _stopForBindingFailure(NetworkBindingCheck check) async {
+    final alreadyStopped =
+        ref.read(coreStatusProvider) == CoreStatus.disconnected &&
+        ref.read(networkBindingFailureProvider) != null;
+    _showBindingIssue(check);
+    _bindingRecoveryRequested |=
+        ref.read(isStartProvider) || ref.read(appSettingProvider).autoRun;
+    ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    if (alreadyStopped) {
+      return;
+    }
+    _showBindingBanner(check);
+    try {
+      await ref.read(setupActionProvider.notifier).setRunning(false);
+    } catch (error) {
+      commonPrint.log(
+        'stop listener after network binding failure: $error',
+        logLevel: LogLevel.error,
+      );
+    }
+    try {
+      await _core.stop();
+    } catch (error) {
+      commonPrint.log(
+        'stop core after network binding failure: $error',
+        logLevel: LogLevel.error,
+      );
+      try {
+        await _core.close();
+      } catch (closeError) {
+        commonPrint.log(
+          'close core after network binding failure: $closeError',
+          logLevel: LogLevel.error,
+        );
+      }
+    }
+  }
+
+  Future<void> _resumeAfterBindingFailure() async {
+    final shouldRun = _bindingRecoveryRequested;
+    await startCore();
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return;
+    }
+    if (shouldRun) {
+      try {
+        await ref
+            .read(setupActionProvider.notifier)
+            .setRunning(true, initialize: true);
+      } catch (error) {
+        commonPrint.log(
+          'resume listener after network binding recovery: $error',
+          logLevel: LogLevel.error,
+        );
+        return;
+      }
+    }
+    ref.read(networkBindingFailureProvider.notifier).clear();
+    _bindingRecoveryRequested = false;
   }
 
   Future<bool> _runRestartWorker() async {
     try {
-      final interfaceError = await windowsInterfaceError();
-      if (interfaceError != null) {
-        dialogs.showBanner(interfaceError, level: BannerLevel.error);
+      final check = await _checkNetworkBinding();
+      if (!check.isHealthy) {
+        await _stopForBindingFailure(check);
         return false;
       }
       ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;

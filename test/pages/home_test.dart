@@ -8,6 +8,7 @@ import 'package:fl_clash/manager/window_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/network_binding.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/general.dart';
@@ -84,6 +85,56 @@ void main() {
 
     expect(find.byType(FloatingNavigationBar), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows a persistent network binding banner above page content', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer(
+      overrides: [
+        navigationItemsStateProvider.overrideWithValue(
+          NavigationItemsState(
+            value: [
+              NavigationItem(
+                glyph: AppGlyphs.dashboard,
+                label: PageLabel.dashboard,
+                builder: (_) => const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container
+        .read(networkBindingFailureProvider.notifier)
+        .show(const NetworkBindingIssue.unavailable(['WLAN']));
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const _ThemeManagedTestApp(),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const ValueKey('network-binding-banner')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('WLAN'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 30));
+    expect(
+      find.byKey(const ValueKey('network-binding-banner')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the frame before the view size is known paints the page', (

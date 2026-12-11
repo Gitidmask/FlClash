@@ -9,6 +9,7 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/network_binding.dart';
 import 'package:fl_clash/providers/route_state.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:flutter/widgets.dart';
@@ -27,6 +28,10 @@ class CoreManager extends ConsumerStatefulWidget {
 class _CoreContainerState extends ConsumerState<CoreManager>
     with CoreEventListener {
   CoreController get _core => ref.read(coreHandlerProvider);
+  static const _networkBindingCheckInterval = Duration(seconds: 2);
+
+  Timer? _networkBindingTimer;
+  bool _networkBindingCheckInFlight = false;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +99,13 @@ class _CoreContainerState extends ConsumerState<CoreManager>
       if (next == CoreStatus.connected && prev != CoreStatus.connected) {
         _syncLogStream();
       }
+      _syncNetworkBindingMonitor();
     }, fireImmediately: true);
+    ref.listenManual(
+      networkBindingFailureProvider,
+      (_, _) => _syncNetworkBindingMonitor(),
+      fireImmediately: true,
+    );
   }
 
   void _syncLogStream() {
@@ -108,8 +119,42 @@ class _CoreContainerState extends ConsumerState<CoreManager>
     }
   }
 
+  void _syncNetworkBindingMonitor() {
+    final active =
+        system.isWindows &&
+        (ref.read(coreStatusProvider) != CoreStatus.disconnected ||
+            ref.read(networkBindingFailureProvider) != null);
+    if (!active) {
+      _networkBindingTimer?.cancel();
+      _networkBindingTimer = null;
+      return;
+    }
+    _networkBindingTimer ??= Timer.periodic(
+      _networkBindingCheckInterval,
+      (_) => unawaited(_checkNetworkBinding()),
+    );
+  }
+
+  Future<void> _checkNetworkBinding() async {
+    if (_networkBindingCheckInFlight) {
+      return;
+    }
+    _networkBindingCheckInFlight = true;
+    try {
+      await ref.read(coreActionProvider.notifier).enforceNetworkBinding();
+    } catch (error) {
+      commonPrint.log(
+        'network binding monitor: $error',
+        logLevel: LogLevel.error,
+      );
+    } finally {
+      _networkBindingCheckInFlight = false;
+    }
+  }
+
   @override
   void dispose() {
+    _networkBindingTimer?.cancel();
     coreEventManager.removeListener(this);
     super.dispose();
   }

@@ -143,6 +143,8 @@ class ApplicationState extends ConsumerState<Application> {
           duration: const Duration(milliseconds: 200),
         );
       }
+    } else if (system.isDesktop) {
+      unawaited(ref.read(coreActionProvider.notifier).enforceNetworkBinding());
     }
     _preHasVpn = hasVpn;
   }

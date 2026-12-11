@@ -13,6 +13,7 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/network_binding.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -369,6 +370,264 @@ void main() {
     }, skip: !Platform.isWindows ? 'Windows-only interface binding' : false);
 
     test(
+      'startCore exposes a persistent issue for an unavailable interface',
+      () async {
+        final previousLister = listNetworkInterfaces;
+        addTearDown(() => listNetworkInterfaces = previousLister);
+        listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+          testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+        ];
+        final container = ProviderContainer(
+          overrides: [coreActionProvider.overrideWith(_TestCoreAction.new)],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                interfaceNameMode: InterfaceNameMode.custom,
+                interfaceName: 'WLAN',
+              ),
+            );
+        final coreAction =
+            container.read(coreActionProvider.notifier) as _TestCoreAction;
+
+        await coreAction.startCore();
+
+        expect(coreAction.startLifecycleCount, 0);
+        expect(
+          container.read(networkBindingFailureProvider)?.unavailableNames,
+          ['WLAN'],
+        );
+      },
+      skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
+    );
+
+    test('recovers an auto-run startup after its interface returns', () async {
+      final previousLister = listNetworkInterfaces;
+      addTearDown(() => listNetworkInterfaces = previousLister);
+      listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+        testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+      ];
+      final container = ProviderContainer(
+        overrides: [
+          coreActionProvider.overrideWith(_TestCoreAction.new),
+          setupActionProvider.overrideWith(_TestSetupAction.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(appSettingProvider.notifier).value = const AppSettingProps(
+        autoRun: true,
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(
+              interfaceNameMode: InterfaceNameMode.custom,
+              interfaceName: 'WLAN',
+            ),
+          );
+      final coreAction =
+          container.read(coreActionProvider.notifier) as _TestCoreAction;
+      final setupAction =
+          container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+      await coreAction.startCore();
+      expect(coreAction.startLifecycleCount, 0);
+
+      listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+        testNetworkInterface('WLAN', addresses: ['192.168.43.20']),
+      ];
+      final healthy = await coreAction.enforceNetworkBinding();
+
+      expect(healthy, isTrue);
+      expect(coreAction.startLifecycleCount, 1);
+      expect(setupAction.runningTransitions, [true]);
+      expect(container.read(networkBindingFailureProvider), isNull);
+    }, skip: !Platform.isWindows ? 'Windows-only interface binding' : false);
+
+    test(
+      'enforceNetworkBinding stops the core and records the failed interface',
+      () async {
+        final previousLister = listNetworkInterfaces;
+        addTearDown(() => listNetworkInterfaces = previousLister);
+        listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+          testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+        ];
+        final core = _MockCoreHandlerInterface();
+        when(core.stop).thenAnswer((_) async => _restartResult);
+        when(core.close).thenAnswer((_) async => _restartResult);
+        final container = ProviderContainer(
+          overrides: [
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(_TestSetupAction.new),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                interfaceNameMode: InterfaceNameMode.custom,
+                interfaceName: 'WLAN',
+              ),
+            );
+        container.read(runTimeProvider.notifier).value = 0;
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        final action = container.read(coreActionProvider.notifier);
+        final setupAction =
+            container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+        final healthy = await action.enforceNetworkBinding();
+
+        expect(healthy, isFalse);
+        expect(container.read(coreStatusProvider), CoreStatus.disconnected);
+        expect(setupAction.runningTransitions, [false]);
+        expect(
+          container.read(networkBindingFailureProvider)?.unavailableNames,
+          ['WLAN'],
+        );
+        verify(core.stop).called(1);
+      },
+      skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
+    );
+
+    test(
+      'enforceNetworkBinding fails closed when interfaces cannot be enumerated',
+      () async {
+        final previousLister = listNetworkInterfaces;
+        addTearDown(() => listNetworkInterfaces = previousLister);
+        listNetworkInterfaces = ({bool includeLoopback = false}) =>
+            Future.error(StateError('enumeration failed'));
+        final core = _MockCoreHandlerInterface();
+        when(core.stop).thenAnswer((_) async => _restartResult);
+        when(core.close).thenAnswer((_) async => _restartResult);
+        final container = ProviderContainer(
+          overrides: [
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(_TestSetupAction.new),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                interfaceNameMode: InterfaceNameMode.custom,
+                interfaceName: 'WLAN',
+              ),
+            );
+        container.read(runTimeProvider.notifier).value = 0;
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+
+        final healthy = await container
+            .read(coreActionProvider.notifier)
+            .enforceNetworkBinding();
+
+        expect(healthy, isFalse);
+        expect(
+          container.read(networkBindingFailureProvider)?.unavailableNames,
+          ['WLAN'],
+        );
+        verify(core.stop).called(1);
+      },
+      skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
+    );
+
+    test(
+      'enforceNetworkBinding resumes a run after the interface returns',
+      () async {
+        final previousLister = listNetworkInterfaces;
+        addTearDown(() => listNetworkInterfaces = previousLister);
+        listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+          testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+        ];
+        final core = _MockCoreHandlerInterface();
+        when(core.stop).thenAnswer((_) async => _restartResult);
+        when(core.close).thenAnswer((_) async => _restartResult);
+        final container = ProviderContainer(
+          overrides: [
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            coreActionProvider.overrideWith(_TestCoreAction.new),
+            setupActionProvider.overrideWith(_TestSetupAction.new),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                interfaceNameMode: InterfaceNameMode.custom,
+                interfaceName: 'WLAN',
+              ),
+            );
+        container.read(runTimeProvider.notifier).value = 0;
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        final coreAction =
+            container.read(coreActionProvider.notifier) as _TestCoreAction;
+        final setupAction =
+            container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+        await coreAction.enforceNetworkBinding();
+        listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+          testNetworkInterface('WLAN', addresses: ['192.168.43.20']),
+        ];
+
+        final healthy = await coreAction.enforceNetworkBinding();
+
+        expect(healthy, isTrue);
+        expect(coreAction.startLifecycleCount, 1);
+        expect(coreAction.initCoreCount, 1);
+        expect(setupAction.runningTransitions, [false, true]);
+        expect(container.read(networkBindingFailureProvider), isNull);
+        expect(container.read(coreStatusProvider), CoreStatus.connected);
+      },
+      skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
+    );
+
+    test(
+      'reportNetworkChange stops before notifying the core after interface loss',
+      () async {
+        final previousLister = listNetworkInterfaces;
+        addTearDown(() => listNetworkInterfaces = previousLister);
+        listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+          testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+        ];
+        final core = _MockCoreHandlerInterface();
+        when(core.stop).thenAnswer((_) async => _restartResult);
+        when(core.close).thenAnswer((_) async => _restartResult);
+        when(core.reportNetworkChange).thenAnswer((_) async {});
+        final container = ProviderContainer(
+          overrides: [
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(_TestSetupAction.new),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                interfaceNameMode: InterfaceNameMode.custom,
+                interfaceName: 'WLAN',
+              ),
+            );
+        container.read(runTimeProvider.notifier).value = 0;
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+
+        await container.read(coreActionProvider.notifier).reportNetworkChange();
+
+        verify(core.stop).called(1);
+        verifyNever(core.reportNetworkChange);
+      },
+      skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
+    );
+
+    test(
       'restartCore refuses an unavailable selected Windows interface',
       () async {
         final previousLister = listNetworkInterfaces;
@@ -376,8 +635,12 @@ void main() {
         listNetworkInterfaces = ({bool includeLoopback = false}) async => [
           testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
         ];
+        final core = _MockCoreHandlerInterface();
+        when(core.stop).thenAnswer((_) async => _restartResult);
+        when(core.close).thenAnswer((_) async => _restartResult);
         final container = ProviderContainer(
           overrides: [
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
             coreActionProvider.overrideWith(_TestCoreAction.new),
             setupActionProvider.overrideWith(_TestSetupAction.new),
           ],
@@ -398,6 +661,54 @@ void main() {
 
         expect(restarted, isFalse);
         expect(coreAction.lifecycleRestartCount, 0);
+        verify(core.stop).called(1);
+      },
+      skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
+    );
+
+    test(
+      'restartCore fail-stops a running core when its interface is gone',
+      () async {
+        final previousLister = listNetworkInterfaces;
+        addTearDown(() => listNetworkInterfaces = previousLister);
+        listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+          testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+        ];
+        final core = _MockCoreHandlerInterface();
+        when(core.stop).thenAnswer((_) async => _restartResult);
+        when(core.close).thenAnswer((_) async => _restartResult);
+        final container = ProviderContainer(
+          overrides: [
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            coreActionProvider.overrideWith(_TestCoreAction.new),
+            setupActionProvider.overrideWith(_TestSetupAction.new),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                interfaceNameMode: InterfaceNameMode.custom,
+                interfaceName: 'WLAN',
+              ),
+            );
+        container.read(runTimeProvider.notifier).value = 0;
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        final coreAction =
+            container.read(coreActionProvider.notifier) as _TestCoreAction;
+
+        final restarted = await coreAction.restartCore();
+
+        expect(restarted, isFalse);
+        expect(coreAction.lifecycleRestartCount, 0);
+        expect(container.read(coreStatusProvider), CoreStatus.disconnected);
+        expect(
+          container.read(networkBindingFailureProvider)?.unavailableNames,
+          ['WLAN'],
+        );
+        verify(core.stop).called(1);
       },
       skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
     );
@@ -1073,12 +1384,14 @@ class _TestSetupAction extends SetupAction {
   int setRunningCount = 0;
   int applyProfileCount = 0;
   bool setRunningResult = true;
+  final runningTransitions = <bool>[];
   Completer<void>? firstApplyStarted;
   Completer<void>? firstApplyCompleter;
 
   @override
   Future<bool> setRunning(bool running, {bool initialize = false}) async {
     setRunningCount++;
+    runningTransitions.add(running);
     return setRunningResult;
   }
 

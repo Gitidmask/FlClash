@@ -8,7 +8,6 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -73,6 +72,7 @@ class _HomeShell extends ConsumerWidget {
       color: SurfaceLevel.page.colorOf(context.colorScheme),
       child: Column(
         children: [
+          const NetworkBindingBanner(),
           Expanded(
             child: Stack(
               children: [

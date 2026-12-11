@@ -229,6 +229,16 @@ whose row switches back to `rule`; otherwise a successful Tailscale login still 
 
 `interface-name` on the injected proxy overrides the profile's global interface for Tailscale's system dialer and packet
 listener. Windows validates it before Core start, restart, and profile application, alongside the global interface.
+The required set is every interface the user explicitly selected: the global interface only in `custom` mode, and an
+enabled Tailscale interface when it has its own value; an empty Tailscale value inherits the global custom one. A
+`follow` value that comes from profile YAML is not part of this guard.
+
+`CoreManager` repeats the local check every two seconds while the Core is starting, running, or recovering from a
+binding failure. If any required interface disappears, is disabled, loses its usable non-loopback address, or cannot be
+enumerated, Core and Tailscale are stopped rather than allowed to fall back to another interface. The failure is kept in
+`networkBindingFailureProvider` and shown as a persistent in-app banner. When the interfaces return, the Core restarts
+and the previous running intent is restored automatically; no remote reachability probe is made, so an upstream outage
+still fails closed on the selected interface instead of switching away from it.
 The Tailscale page polls `tailscale.status`, uses `tailscale.login` for the interactive login URL, and
 `tailscale.logout` for an enrolled node. These methods resolve the live proxy by name from the tunnel; the adapter
 reports backend state, addresses, health, control server, interface, and login URL without creating a system TUN.
@@ -258,6 +268,9 @@ callers must not try to reuse a closed platform implementation.
 
 - `startCore()` publishes `connecting`, starts the platform Core, publishes `connected`, then initializes Core state. A
   startup error publishes `disconnected` and displays the error.
+- A Windows network-binding failure publishes the affected interfaces, stops listeners and the whole Core, and records
+  whether the service should resume. The periodic guard restarts it only after every required interface is locally
+  usable again.
 - `restartCore()` coalesces overlapping callers behind one worker. `_requestedRestartRevision` records newer requests.
   After the lifecycle restart, the worker reapplies running state or the profile, rereading `isStartProvider` on every
   pass, until it has consumed the latest revision, so the newest start intent wins.
