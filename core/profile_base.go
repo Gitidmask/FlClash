@@ -17,10 +17,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// What makes a profile large stays in the Core; the overlay the host sends
-// back replaces every other section.
-var profileBaseSections = []string{"proxies", "proxy-groups", "sub-rules"}
-
 func handleGetProfileBase(params PathParams) (*ProfileBase, error) {
 	defer scheduleLoadMemoryRelease()
 	buf, err := os.ReadFile(params.Path)
@@ -141,10 +137,20 @@ func mergeProfileBase(base *SetupBase) (*yaml.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, key := range profileBaseSections {
-		if value := mappingValue(profile, key); value != nil {
-			setMappingValue(root, key, value)
+	for _, key := range []string{"proxies", "proxy-groups"} {
+		merged, err := mergeProfileSequence(
+			mappingValue(profile, key),
+			mappingValue(root, key),
+		)
+		if err != nil {
+			return nil, err
 		}
+		if merged != nil {
+			setMappingValue(root, key, merged)
+		}
+	}
+	if value := mappingValue(profile, "sub-rules"); value != nil {
+		setMappingValue(root, "sub-rules", value)
 	}
 	rules, err := appendRules(mappingValue(root, "rules"), mappingValue(profile, "rules"))
 	if err != nil {
@@ -171,6 +177,70 @@ func documentMapping(document *yaml.Node) (*yaml.Node, error) {
 		return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}, nil
 	}
 	return nil, fmt.Errorf("line %d: a config must be a mapping", node.Line)
+}
+
+// The overlay carries the proxies and groups the host injected, which do not
+// exist in the profile itself. The profile keeps its order; an overlay entry
+// with the same name replaces the profile's.
+func mergeProfileSequence(profile, overlay *yaml.Node) (*yaml.Node, error) {
+	profile, overlay = resolveAlias(profile), resolveAlias(overlay)
+	if profile == nil || isNull(profile) {
+		return overlay, nil
+	}
+	if overlay == nil || isNull(overlay) ||
+		(overlay.Kind == yaml.SequenceNode && len(overlay.Content) == 0) {
+		return profile, nil
+	}
+	if profile.Kind != yaml.SequenceNode || overlay.Kind != yaml.SequenceNode {
+		return nil, fmt.Errorf(
+			"line %d: proxies and proxy-groups must be lists",
+			profile.Line,
+		)
+	}
+	content := make(
+		[]*yaml.Node,
+		len(profile.Content),
+		len(profile.Content)+len(overlay.Content),
+	)
+	copy(content, profile.Content)
+	index := make(map[string]int, len(content))
+	for i, node := range content {
+		if name := mappingName(node); name != "" {
+			index[name] = i
+		}
+	}
+	for _, node := range overlay.Content {
+		name := mappingName(node)
+		if name != "" {
+			if i, ok := index[name]; ok {
+				content[i] = node
+				continue
+			}
+			index[name] = len(content)
+		}
+		content = append(content, node)
+	}
+	return &yaml.Node{
+		Kind:    yaml.SequenceNode,
+		Tag:     "!!seq",
+		Content: content,
+	}, nil
+}
+
+func mappingName(node *yaml.Node) string {
+	node = resolveAlias(node)
+	if node == nil || node.Kind != yaml.MappingNode {
+		return ""
+	}
+	name := mappingValue(node, "name")
+	if name == nil {
+		return ""
+	}
+	name = resolveAlias(name)
+	if name.Kind != yaml.ScalarNode {
+		return ""
+	}
+	return name.Value
 }
 
 // A key the mapping lacks is looked up in its merge keys, as the decoder does.

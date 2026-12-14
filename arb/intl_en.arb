@@ -1094,6 +1094,7 @@
   "tailscaleControlServer": "Control server",
   "tailscaleStateDirectory": "State directory",
   "tailscaleAcceptRoutes": "Accept subnet routes",
+  "tailscaleRoutes": "Subnet routes (CIDR, comma-separated)",
   "tailscaleExitNode": "Exit node",
   "tailscaleExitNodeAllowLan": "Allow LAN access",
   "tailscaleEphemeral": "Ephemeral node",

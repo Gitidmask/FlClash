@@ -196,6 +196,54 @@ func TestLoadConfigWithBasePutsTheAddedRulesFirstAndTheOverlayOverTheRest(t *tes
 	}
 }
 
+func TestLoadConfigWithBaseKeepsOverlayProxiesAndGroups(t *testing.T) {
+	path := writeBaseProfile(t, baseProfile)
+	base, err := handleGetProfileBase(PathParams{Path: path})
+	if err != nil {
+		t.Fatalf("handleGetProfileBase = %v", err)
+	}
+	overlay := overlayOf(t, base, []string{
+		"DOMAIN-SUFFIX,ts.net,FlClash-Tailscale",
+		"IP-CIDR,10.64.173.0/24,FlClash-Tailscale,no-resolve",
+	}, map[string]any{
+		"proxies": []map[string]any{
+			{
+				"name":   "FlClash-Tailscale",
+				"type":   "socks5",
+				"server": "127.0.0.1",
+				"port":   1080,
+			},
+		},
+		"proxy-groups": []map[string]any{
+			{
+				"name":    "ts-group",
+				"type":    "select",
+				"proxies": []string{"a", "FlClash-Tailscale"},
+			},
+		},
+	})
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+
+	cfg, err := loadConfigWithBase(
+		&SetupBase{Path: path, Overlay: overlay},
+		configPath,
+	)
+	if err != nil {
+		t.Fatalf("loadConfigWithBase = %v", err)
+	}
+	for _, name := range []string{"a", "b", "FlClash-Tailscale", "ts-group"} {
+		if cfg.Proxies[name] == nil {
+			t.Errorf("proxy %s is missing", name)
+		}
+	}
+	got := ruleStrings(cfg)
+	if len(got) < 2 ||
+		got[0] != "DomainSuffix,ts.net,FlClash-Tailscale" ||
+		got[1] != "IPCIDR,10.64.173.0/24,FlClash-Tailscale" {
+		t.Errorf("rules = %v, want the overlay rules first", got)
+	}
+}
+
 // The Android service and mihomo's controller reload config.yaml without the
 // profile, and the anchor it was written with sits in a section the overlay drops.
 func TestLoadConfigWithBaseWritesAConfigThatLoadsAlone(t *testing.T) {

@@ -8,6 +8,7 @@ class TailscaleStatus {
   final List<String> addresses;
   final List<String> health;
   final bool online;
+  final List<String> routes;
 
   const TailscaleStatus({
     this.backendState = '',
@@ -19,6 +20,7 @@ class TailscaleStatus {
     this.addresses = const [],
     this.health = const [],
     this.online = false,
+    this.routes = const [],
   });
 
   bool get needsLogin => backendState == 'NeedsLogin';
@@ -39,6 +41,10 @@ class TailscaleStatus {
         for (final item in json['health'] as List? ?? const []) item.toString(),
       ],
       online: json['online'] as bool? ?? false,
+      routes: [
+        for (final route in json['routes'] as List? ?? const [])
+          route.toString(),
+      ],
     );
   }
 }

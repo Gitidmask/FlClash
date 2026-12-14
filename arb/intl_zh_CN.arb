@@ -1094,6 +1094,7 @@
   "tailscaleControlServer": "控制服务器",
   "tailscaleStateDirectory": "状态目录",
   "tailscaleAcceptRoutes": "接受子网路由",
+  "tailscaleRoutes": "子网路由（CIDR，逗号分隔）",
   "tailscaleExitNode": "出口节点",
   "tailscaleExitNodeAllowLan": "允许访问局域网",
   "tailscaleEphemeral": "临时节点",

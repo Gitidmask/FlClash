@@ -9217,6 +9217,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Subnet routes (CIDR, comma-separated)`
+  String get tailscaleRoutes {
+    return Intl.message(
+      'Subnet routes (CIDR, comma-separated)',
+      name: 'tailscaleRoutes',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Exit node`
   String get tailscaleExitNode {
     return Intl.message(

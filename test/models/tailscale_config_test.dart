@@ -23,4 +23,23 @@ void main() {
     expect(props.toString(), isNot(contains(authKey)));
     expect(props.toString(), contains('authKey: ***'));
   });
+
+  test('tailscale subnet routes survive json', () {
+    const props = TailscaleProps(routes: ['10.64.173.0/24', 'fd00::/8']);
+
+    final decoded = TailscaleProps.fromJson(
+      jsonDecode(jsonEncode(props.toJson())) as Map<String, Object?>,
+    );
+
+    expect(decoded.routes, ['10.64.173.0/24', 'fd00::/8']);
+  });
+
+  test('tailscale status parses subnet routes', () {
+    final status = TailscaleStatus.fromJson({
+      'online': true,
+      'routes': ['10.64.173.0/24'],
+    });
+
+    expect(status.routes, ['10.64.173.0/24']);
+  });
 }

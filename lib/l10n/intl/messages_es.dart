@@ -2259,6 +2259,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tailscaleRouteTailnet": MessageLookupByLibrary.simpleMessage(
       "Enrutar tráfico de Tailnet",
     ),
+    "tailscaleRoutes": MessageLookupByLibrary.simpleMessage(
+      "Rutas de subred (CIDR, separadas por comas)",
+    ),
     "tailscaleRoutingDescription": MessageLookupByLibrary.simpleMessage(
       "Los destinos de Tailnet usan este proxy sin cambiar las demás reglas del perfil.",
     ),

@@ -1755,6 +1755,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tailscaleRouteTailnet": MessageLookupByLibrary.simpleMessage(
       "Tailnet 트래픽 라우팅",
     ),
+    "tailscaleRoutes": MessageLookupByLibrary.simpleMessage(
+      "서브넷 경로 (CIDR, 쉼표로 구분)",
+    ),
     "tailscaleRoutingDescription": MessageLookupByLibrary.simpleMessage(
       "Tailnet 대상은 이 프록시를 사용하며 프로필의 다른 규칙은 변경되지 않습니다.",
     ),

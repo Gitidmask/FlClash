@@ -1787,6 +1787,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tailscaleRouteTailnet": MessageLookupByLibrary.simpleMessage(
       "Tailnet トラフィックをルーティング",
     ),
+    "tailscaleRoutes": MessageLookupByLibrary.simpleMessage(
+      "サブネットルート（CIDR、カンマ区切り）",
+    ),
     "tailscaleRoutingDescription": MessageLookupByLibrary.simpleMessage(
       "Tailnet 宛先はこのプロキシを使用し、他のプロファイルルールは変更されません。",
     ),

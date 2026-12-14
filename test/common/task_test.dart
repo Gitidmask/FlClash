@@ -250,6 +250,69 @@ void main() {
   });
 
   test(
+    'configured tailnet subnet routes are injected before profile rules',
+    () async {
+      final result = await makeRealProfileTask(
+        const MakeRealProfileState(
+          profilesPath: '/profiles',
+          profileId: 7,
+          rawConfig: {
+            'rules': ['IP-CIDR,10.0.0.0/8,DIRECT', 'MATCH,DIRECT'],
+          },
+          realPatchConfig: PatchClashConfig(),
+          tailscaleProps: TailscaleProps(
+            enabled: true,
+            routes: ['10.64.173.0/24', '10.64.173.0/24', 'fd00::/8', 'bad'],
+          ),
+          appendSystemDns: false,
+          proxyGroups: [],
+          rules: [],
+          addedRules: [],
+          defaultUA: 'FlClash-Test',
+        ),
+      );
+      final config = loadYaml(result.yaml) as YamlMap;
+      final rules = List<String>.from(config['rules']);
+
+      expect(
+        rules,
+        contains('IP-CIDR,10.64.173.0/24,$tailscaleProxyName,no-resolve'),
+      );
+      expect(
+        rules,
+        contains('IP-CIDR6,fd00::/8,$tailscaleProxyName,no-resolve'),
+      );
+      expect(rules.where((rule) => rule.contains('10.64.173.0/24')).length, 1);
+      expect(
+        rules.indexOf('IP-CIDR,10.64.173.0/24,$tailscaleProxyName,no-resolve'),
+        lessThan(rules.indexOf('IP-CIDR,10.0.0.0/8,DIRECT')),
+      );
+      expect(rules.any((rule) => rule.contains('bad')), isFalse);
+    },
+  );
+
+  test('disabled tailscale leaves no tailscale routing behind', () async {
+    final result = await makeRealProfileTask(
+      const MakeRealProfileState(
+        profilesPath: '/profiles',
+        profileId: 7,
+        rawConfig: {
+          'rules': ['IP-CIDR,10.0.0.0/8,DIRECT', 'MATCH,DIRECT'],
+        },
+        realPatchConfig: PatchClashConfig(),
+        tailscaleProps: TailscaleProps(routes: ['10.64.173.0/24']),
+        appendSystemDns: false,
+        proxyGroups: [],
+        rules: [],
+        addedRules: [],
+        defaultUA: 'FlClash-Test',
+      ),
+    );
+
+    expect(result.yaml, isNot(contains(tailscaleProxyName)));
+  });
+
+  test(
     'makeRealProfileTask normalizes runtime config and added rules',
     () async {
       final rawConfig = await decodeJSONTask<Map<String, dynamic>>(

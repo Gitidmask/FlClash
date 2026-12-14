@@ -1094,6 +1094,7 @@
   "tailscaleControlServer": "Serveur de contrôle",
   "tailscaleStateDirectory": "Répertoire d’état",
   "tailscaleAcceptRoutes": "Accepter les routes de sous-réseau",
+  "tailscaleRoutes": "Routes de sous-réseau (CIDR, séparées par des virgules)",
   "tailscaleExitNode": "Nœud de sortie",
   "tailscaleExitNodeAllowLan": "Autoriser l’accès au réseau local",
   "tailscaleEphemeral": "Nœud éphémère",

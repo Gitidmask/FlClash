@@ -1094,6 +1094,7 @@
   "tailscaleControlServer": "제어 서버",
   "tailscaleStateDirectory": "상태 디렉터리",
   "tailscaleAcceptRoutes": "서브넷 경로 수락",
+  "tailscaleRoutes": "서브넷 경로 (CIDR, 쉼표로 구분)",
   "tailscaleExitNode": "출구 노드",
   "tailscaleExitNodeAllowLan": "LAN 액세스 허용",
   "tailscaleEphemeral": "임시 노드",

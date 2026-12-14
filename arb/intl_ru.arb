@@ -1094,6 +1094,7 @@
   "tailscaleControlServer": "Сервер управления",
   "tailscaleStateDirectory": "Каталог состояния",
   "tailscaleAcceptRoutes": "Принимать маршруты подсетей",
+  "tailscaleRoutes": "Маршруты подсети (CIDR, через запятую)",
   "tailscaleExitNode": "Выходной узел",
   "tailscaleExitNodeAllowLan": "Разрешить доступ к локальной сети",
   "tailscaleEphemeral": "Временный узел",

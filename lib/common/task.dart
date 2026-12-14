@@ -151,6 +151,7 @@ void _injectTailscaleProxy(
 void _applyTailscaleRouting(
   Map<dynamic, dynamic> rawConfig, {
   required bool routeTailnet,
+  required List<String> routes,
 }) {
   if (!routeTailnet) {
     return;
@@ -179,10 +180,14 @@ void _applyTailscaleRouting(
   }
 
   final rules = List<String>.from(rawConfig['rules'] as List? ?? const []);
+  final routeRules = <String>{
+    for (final route in routes) ?_tailscaleRouteRule(route, proxyName),
+  };
   final tailscaleRules = [
     'DOMAIN-SUFFIX,ts.net,$proxyName',
     'IP-CIDR,100.64.0.0/10,$proxyName,no-resolve',
     'IP-CIDR6,fd7a:115c:a1e0::/48,$proxyName,no-resolve',
+    ...routeRules,
   ];
   rules.removeWhere(tailscaleRules.contains);
   rules.insertAll(0, tailscaleRules);
@@ -197,6 +202,15 @@ void _applyTailscaleRouting(
     dns['nameserver'] = [...nameserver, resolver];
   }
   rawConfig['dns'] = dns;
+}
+
+String? _tailscaleRouteRule(String route, String proxyName) {
+  final cidr = route.trim();
+  if (!isCidr(cidr)) {
+    return null;
+  }
+  final type = cidr.contains(':') ? 'IP-CIDR6' : 'IP-CIDR';
+  return '$type,$cidr,$proxyName,no-resolve';
 }
 
 Future<RealProfile> makeRealProfileTask(MakeRealProfileState data) async {
@@ -473,7 +487,9 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   _injectTailscaleProxy(rawConfig, data.tailscaleProps);
   _applyTailscaleRouting(
     rawConfig,
-    routeTailnet: data.tailscaleProps.routeTailnet,
+    routeTailnet:
+        data.tailscaleProps.enabled && data.tailscaleProps.routeTailnet,
+    routes: data.tailscaleProps.routes,
   );
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
   return (yaml: yaml, md5: yaml.toMd5(), counts: configCountsOf(rawConfig));

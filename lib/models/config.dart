@@ -310,6 +310,7 @@ abstract class TailscaleProps with _$TailscaleProps {
     @Default(false) bool ephemeral,
     @Default(true) bool udp,
     @Default(true) bool routeTailnet,
+    @Default(<String>[]) List<String> routes,
     @Default('') String dialerProxy,
   }) = _TailscaleProps;
 
@@ -331,6 +332,7 @@ abstract class TailscaleProps with _$TailscaleProps {
         'acceptRoutes: $acceptRoutes, exitNode: $exitNode, '
         'exitNodeAllowLanAccess: $exitNodeAllowLanAccess, '
         'ephemeral: $ephemeral, udp: $udp, routeTailnet: $routeTailnet, '
+        'routes: ${routes.join(', ')}, '
         'dialerProxy: $dialerProxy)';
   }
 }

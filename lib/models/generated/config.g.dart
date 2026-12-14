@@ -184,6 +184,11 @@ _TailscaleProps _$TailscalePropsFromJson(Map<String, dynamic> json) =>
       ephemeral: json['ephemeral'] as bool? ?? false,
       udp: json['udp'] as bool? ?? true,
       routeTailnet: json['routeTailnet'] as bool? ?? true,
+      routes:
+          (json['routes'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
       dialerProxy: json['dialerProxy'] as String? ?? '',
     );
 
@@ -201,6 +206,7 @@ Map<String, dynamic> _$TailscalePropsToJson(_TailscaleProps instance) =>
       'ephemeral': instance.ephemeral,
       'udp': instance.udp,
       'routeTailnet': instance.routeTailnet,
+      'routes': instance.routes,
       'dialerProxy': instance.dialerProxy,
     };
 

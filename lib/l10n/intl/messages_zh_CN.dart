@@ -1613,6 +1613,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tailscaleRouteTailnet": MessageLookupByLibrary.simpleMessage(
       "接管 Tailnet 流量",
     ),
+    "tailscaleRoutes": MessageLookupByLibrary.simpleMessage("子网路由（CIDR，逗号分隔）"),
     "tailscaleRoutingDescription": MessageLookupByLibrary.simpleMessage(
       "Tailnet 目标会走此代理，配置中的其他规则保持不变。",
     ),

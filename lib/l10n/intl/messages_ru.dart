@@ -2196,6 +2196,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tailscaleRouteTailnet": MessageLookupByLibrary.simpleMessage(
       "Маршрутизировать трафик Tailnet",
     ),
+    "tailscaleRoutes": MessageLookupByLibrary.simpleMessage(
+      "Маршруты подсети (CIDR, через запятую)",
+    ),
     "tailscaleRoutingDescription": MessageLookupByLibrary.simpleMessage(
       "Адреса Tailnet используют этот прокси, остальные правила профиля не меняются.",
     ),

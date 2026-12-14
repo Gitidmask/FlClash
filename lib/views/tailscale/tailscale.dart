@@ -64,6 +64,7 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
         _statusError = null;
         _statusLoading = false;
       });
+      _syncRoutes(status);
     } catch (error) {
       if (!isCurrent()) {
         return;
@@ -85,11 +86,30 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
       return;
     }
     setState(() => _section = section);
-    if (section == _TailscaleSection.status) {
+    if (section == _TailscaleSection.status ||
+        section == _TailscaleSection.control) {
       startPolling();
     } else {
       stopPolling();
     }
+  }
+
+  void _syncRoutes(TailscaleStatus status) {
+    if (!status.online || status.routes.isEmpty) {
+      return;
+    }
+    final current = ref.read(tailscaleSettingProvider).routes;
+    final currentSet = current.toSet();
+    final added = status.routes
+        .where((route) => !currentSet.contains(route))
+        .toList();
+    if (added.isEmpty) {
+      return;
+    }
+    final routes = [...current, ...added]..sort();
+    ref
+        .read(tailscaleSettingProvider.notifier)
+        .update((state) => state.copyWith(routes: routes));
   }
 
   Future<void> _login() async {
@@ -239,6 +259,12 @@ class _TailscaleStatusSection extends ConsumerWidget {
                 title: Text(appLocalizations.tailscaleNodeAddress),
                 subtitle: Text(runtime.addresses.join(', ')),
               ),
+            if (runtime.routes.isNotEmpty)
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.rules),
+                title: Text(appLocalizations.tailscaleRoutes),
+                subtitle: Text(runtime.routes.join(', ')),
+              ),
             if (runtime.health.isNotEmpty)
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.warning),
@@ -385,6 +411,21 @@ class _TailscaleControlSection extends StatelessWidget {
             ),
             ConfigTextItem(
               selector: tailscaleSettingProvider.select(
+                (state) => state.routes.join(', '),
+              ),
+              title: (localizations) => localizations.tailscaleRoutes,
+              leading: const GlyphIcon(AppGlyphs.rules),
+              allowEmpty: true,
+              maxLength: TextInputLimits.rule,
+              normalize: _normalizeRoutes,
+              validator: _validateRoutes,
+              onChanged: (ref, value) => _update(
+                ref,
+                (state) => state.copyWith(routes: _parseRoutes(value)),
+              ),
+            ),
+            ConfigTextItem(
+              selector: tailscaleSettingProvider.select(
                 (state) => state.exitNode,
               ),
               title: (localizations) => localizations.tailscaleExitNode,
@@ -471,6 +512,26 @@ class _TailscaleControlSection extends StatelessWidget {
       ],
     );
   }
+}
+
+String _normalizeRoutes(String value) => _parseRoutes(value).join(', ');
+
+String? _validateRoutes(String? value, AppLocalizations appLocalizations) {
+  for (final route in _parseRoutes(value ?? '')) {
+    if (!isCidr(route)) {
+      return appLocalizations.invalidCidrContent;
+    }
+  }
+  return null;
+}
+
+List<String> _parseRoutes(String value) {
+  return value
+      .split(RegExp(r'[,\s]+'))
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toSet()
+      .toList();
 }
 
 class _TailscaleInfoSection extends StatelessWidget {

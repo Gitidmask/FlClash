@@ -1094,6 +1094,7 @@
   "tailscaleControlServer": "Servidor de control",
   "tailscaleStateDirectory": "Directorio de estado",
   "tailscaleAcceptRoutes": "Aceptar rutas de subred",
+  "tailscaleRoutes": "Rutas de subred (CIDR, separadas por comas)",
   "tailscaleExitNode": "Nodo de salida",
   "tailscaleExitNodeAllowLan": "Permitir acceso a la LAN",
   "tailscaleEphemeral": "Nodo efímero",

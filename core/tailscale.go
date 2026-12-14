@@ -49,6 +49,7 @@ func handleTailscaleStatus(params NameParams) (TailscaleStatusResult, error) {
 		Addresses:      status.Addresses,
 		Health:         status.Health,
 		Online:         status.Online,
+		Routes:         status.Routes,
 	}, nil
 }
 

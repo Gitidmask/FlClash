@@ -694,7 +694,7 @@ as Map<String, String>,
 /// @nodoc
 mixin _$TailscaleProps {
 
- bool get enabled; String get hostname; String get authKey; String get controlUrl; String get stateDir; String get interfaceName; bool get acceptRoutes; String get exitNode; bool get exitNodeAllowLanAccess; bool get ephemeral; bool get udp; bool get routeTailnet; String get dialerProxy;
+ bool get enabled; String get hostname; String get authKey; String get controlUrl; String get stateDir; String get interfaceName; bool get acceptRoutes; String get exitNode; bool get exitNodeAllowLanAccess; bool get ephemeral; bool get udp; bool get routeTailnet; List<String> get routes; String get dialerProxy;
 /// Create a copy of TailscaleProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -708,14 +708,14 @@ $TailscalePropsCopyWith<TailscaleProps> get copyWith => _$TailscalePropsCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as TailscaleProps;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TailscaleProps&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.hostname, _this.hostname) || other.hostname == _this.hostname)&&(identical(other.authKey, _this.authKey) || other.authKey == _this.authKey)&&(identical(other.controlUrl, _this.controlUrl) || other.controlUrl == _this.controlUrl)&&(identical(other.stateDir, _this.stateDir) || other.stateDir == _this.stateDir)&&(identical(other.interfaceName, _this.interfaceName) || other.interfaceName == _this.interfaceName)&&(identical(other.acceptRoutes, _this.acceptRoutes) || other.acceptRoutes == _this.acceptRoutes)&&(identical(other.exitNode, _this.exitNode) || other.exitNode == _this.exitNode)&&(identical(other.exitNodeAllowLanAccess, _this.exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == _this.exitNodeAllowLanAccess)&&(identical(other.ephemeral, _this.ephemeral) || other.ephemeral == _this.ephemeral)&&(identical(other.udp, _this.udp) || other.udp == _this.udp)&&(identical(other.routeTailnet, _this.routeTailnet) || other.routeTailnet == _this.routeTailnet)&&(identical(other.dialerProxy, _this.dialerProxy) || other.dialerProxy == _this.dialerProxy));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TailscaleProps&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.hostname, _this.hostname) || other.hostname == _this.hostname)&&(identical(other.authKey, _this.authKey) || other.authKey == _this.authKey)&&(identical(other.controlUrl, _this.controlUrl) || other.controlUrl == _this.controlUrl)&&(identical(other.stateDir, _this.stateDir) || other.stateDir == _this.stateDir)&&(identical(other.interfaceName, _this.interfaceName) || other.interfaceName == _this.interfaceName)&&(identical(other.acceptRoutes, _this.acceptRoutes) || other.acceptRoutes == _this.acceptRoutes)&&(identical(other.exitNode, _this.exitNode) || other.exitNode == _this.exitNode)&&(identical(other.exitNodeAllowLanAccess, _this.exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == _this.exitNodeAllowLanAccess)&&(identical(other.ephemeral, _this.ephemeral) || other.ephemeral == _this.ephemeral)&&(identical(other.udp, _this.udp) || other.udp == _this.udp)&&(identical(other.routeTailnet, _this.routeTailnet) || other.routeTailnet == _this.routeTailnet)&&const DeepCollectionEquality().equals(other.routes, _this.routes)&&(identical(other.dialerProxy, _this.dialerProxy) || other.dialerProxy == _this.dialerProxy));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as TailscaleProps;
-  return Object.hash(runtimeType,_this.enabled,_this.hostname,_this.authKey,_this.controlUrl,_this.stateDir,_this.interfaceName,_this.acceptRoutes,_this.exitNode,_this.exitNodeAllowLanAccess,_this.ephemeral,_this.udp,_this.routeTailnet,_this.dialerProxy);
+  return Object.hash(runtimeType,_this.enabled,_this.hostname,_this.authKey,_this.controlUrl,_this.stateDir,_this.interfaceName,_this.acceptRoutes,_this.exitNode,_this.exitNodeAllowLanAccess,_this.ephemeral,_this.udp,_this.routeTailnet,const DeepCollectionEquality().hash(_this.routes),_this.dialerProxy);
 }
 
 
@@ -727,7 +727,7 @@ abstract mixin class $TailscalePropsCopyWith<$Res>  {
   factory $TailscalePropsCopyWith(TailscaleProps value, $Res Function(TailscaleProps) _then) = _$TailscalePropsCopyWithImpl;
 @useResult
 $Res call({
- bool enabled, String hostname, String authKey, String controlUrl, String stateDir, String interfaceName, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess, bool ephemeral, bool udp, bool routeTailnet, String dialerProxy
+ bool enabled, String hostname, String authKey, String controlUrl, String stateDir, String interfaceName, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess, bool ephemeral, bool udp, bool routeTailnet, List<String> routes, String dialerProxy
 });
 
 
@@ -744,7 +744,7 @@ class _$TailscalePropsCopyWithImpl<$Res>
 
 /// Create a copy of TailscaleProps
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? stateDir = null,Object? interfaceName = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,Object? ephemeral = null,Object? udp = null,Object? routeTailnet = null,Object? dialerProxy = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? stateDir = null,Object? interfaceName = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,Object? ephemeral = null,Object? udp = null,Object? routeTailnet = null,Object? routes = null,Object? dialerProxy = null,}) {
   return _then(TailscaleProps(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,hostname: null == hostname ? _self.hostname : hostname // ignore: cast_nullable_to_non_nullable
@@ -758,7 +758,8 @@ as String,exitNodeAllowLanAccess: null == exitNodeAllowLanAccess ? _self.exitNod
 as bool,ephemeral: null == ephemeral ? _self.ephemeral : ephemeral // ignore: cast_nullable_to_non_nullable
 as bool,udp: null == udp ? _self.udp : udp // ignore: cast_nullable_to_non_nullable
 as bool,routeTailnet: null == routeTailnet ? _self.routeTailnet : routeTailnet // ignore: cast_nullable_to_non_nullable
-as bool,dialerProxy: null == dialerProxy ? _self.dialerProxy : dialerProxy // ignore: cast_nullable_to_non_nullable
+as bool,routes: null == routes ? _self.routes : routes // ignore: cast_nullable_to_non_nullable
+as List<String>,dialerProxy: null == dialerProxy ? _self.dialerProxy : dialerProxy // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -844,10 +845,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled,  String hostname,  String authKey,  String controlUrl,  String stateDir,  String interfaceName,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  bool ephemeral,  bool udp,  bool routeTailnet,  String dialerProxy)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled,  String hostname,  String authKey,  String controlUrl,  String stateDir,  String interfaceName,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  bool ephemeral,  bool udp,  bool routeTailnet,  List<String> routes,  String dialerProxy)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TailscaleProps() when $default != null:
-return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_that.stateDir,_that.interfaceName,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.ephemeral,_that.udp,_that.routeTailnet,_that.dialerProxy);case _:
+return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_that.stateDir,_that.interfaceName,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.ephemeral,_that.udp,_that.routeTailnet,_that.routes,_that.dialerProxy);case _:
   return orElse();
 
 }
@@ -865,10 +866,10 @@ return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled,  String hostname,  String authKey,  String controlUrl,  String stateDir,  String interfaceName,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  bool ephemeral,  bool udp,  bool routeTailnet,  String dialerProxy)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled,  String hostname,  String authKey,  String controlUrl,  String stateDir,  String interfaceName,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  bool ephemeral,  bool udp,  bool routeTailnet,  List<String> routes,  String dialerProxy)  $default,) {final _that = this;
 switch (_that) {
 case _TailscaleProps():
-return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_that.stateDir,_that.interfaceName,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.ephemeral,_that.udp,_that.routeTailnet,_that.dialerProxy);case _:
+return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_that.stateDir,_that.interfaceName,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.ephemeral,_that.udp,_that.routeTailnet,_that.routes,_that.dialerProxy);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -885,10 +886,10 @@ return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled,  String hostname,  String authKey,  String controlUrl,  String stateDir,  String interfaceName,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  bool ephemeral,  bool udp,  bool routeTailnet,  String dialerProxy)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled,  String hostname,  String authKey,  String controlUrl,  String stateDir,  String interfaceName,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  bool ephemeral,  bool udp,  bool routeTailnet,  List<String> routes,  String dialerProxy)?  $default,) {final _that = this;
 switch (_that) {
 case _TailscaleProps() when $default != null:
-return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_that.stateDir,_that.interfaceName,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.ephemeral,_that.udp,_that.routeTailnet,_that.dialerProxy);case _:
+return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_that.stateDir,_that.interfaceName,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.ephemeral,_that.udp,_that.routeTailnet,_that.routes,_that.dialerProxy);case _:
   return null;
 
 }
@@ -900,7 +901,7 @@ return $default(_that.enabled,_that.hostname,_that.authKey,_that.controlUrl,_tha
 @JsonSerializable()
 
 class _TailscaleProps extends TailscaleProps {
-  const _TailscaleProps({this.enabled = false, this.hostname = '', this.authKey = '', this.controlUrl = '', this.stateDir = 'tailscale', this.interfaceName = '', this.acceptRoutes = false, this.exitNode = '', this.exitNodeAllowLanAccess = true, this.ephemeral = false, this.udp = true, this.routeTailnet = true, this.dialerProxy = ''}): super._();
+  const _TailscaleProps({this.enabled = false, this.hostname = '', this.authKey = '', this.controlUrl = '', this.stateDir = 'tailscale', this.interfaceName = '', this.acceptRoutes = false, this.exitNode = '', this.exitNodeAllowLanAccess = true, this.ephemeral = false, this.udp = true, this.routeTailnet = true,  List<String> routes = const <String>[], this.dialerProxy = ''}): _routes = routes,super._();
   factory _TailscaleProps.fromJson(Map<String, dynamic> json) => _$TailscalePropsFromJson(json);
 
 @override@JsonKey() final  bool enabled;
@@ -915,6 +916,13 @@ class _TailscaleProps extends TailscaleProps {
 @override@JsonKey() final  bool ephemeral;
 @override@JsonKey() final  bool udp;
 @override@JsonKey() final  bool routeTailnet;
+ final  List<String> _routes;
+@override@JsonKey() List<String> get routes {
+  if (_routes is EqualUnmodifiableListView) return _routes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_routes);
+}
+
 @override@JsonKey() final  String dialerProxy;
 
 /// Create a copy of TailscaleProps
@@ -930,13 +938,13 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TailscaleProps&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.hostname, hostname) || other.hostname == hostname)&&(identical(other.authKey, authKey) || other.authKey == authKey)&&(identical(other.controlUrl, controlUrl) || other.controlUrl == controlUrl)&&(identical(other.stateDir, stateDir) || other.stateDir == stateDir)&&(identical(other.interfaceName, interfaceName) || other.interfaceName == interfaceName)&&(identical(other.acceptRoutes, acceptRoutes) || other.acceptRoutes == acceptRoutes)&&(identical(other.exitNode, exitNode) || other.exitNode == exitNode)&&(identical(other.exitNodeAllowLanAccess, exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == exitNodeAllowLanAccess)&&(identical(other.ephemeral, ephemeral) || other.ephemeral == ephemeral)&&(identical(other.udp, udp) || other.udp == udp)&&(identical(other.routeTailnet, routeTailnet) || other.routeTailnet == routeTailnet)&&(identical(other.dialerProxy, dialerProxy) || other.dialerProxy == dialerProxy));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TailscaleProps&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.hostname, hostname) || other.hostname == hostname)&&(identical(other.authKey, authKey) || other.authKey == authKey)&&(identical(other.controlUrl, controlUrl) || other.controlUrl == controlUrl)&&(identical(other.stateDir, stateDir) || other.stateDir == stateDir)&&(identical(other.interfaceName, interfaceName) || other.interfaceName == interfaceName)&&(identical(other.acceptRoutes, acceptRoutes) || other.acceptRoutes == acceptRoutes)&&(identical(other.exitNode, exitNode) || other.exitNode == exitNode)&&(identical(other.exitNodeAllowLanAccess, exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == exitNodeAllowLanAccess)&&(identical(other.ephemeral, ephemeral) || other.ephemeral == ephemeral)&&(identical(other.udp, udp) || other.udp == udp)&&(identical(other.routeTailnet, routeTailnet) || other.routeTailnet == routeTailnet)&&const DeepCollectionEquality().equals(other.routes, _routes)&&(identical(other.dialerProxy, dialerProxy) || other.dialerProxy == dialerProxy));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,enabled,hostname,authKey,controlUrl,stateDir,interfaceName,acceptRoutes,exitNode,exitNodeAllowLanAccess,ephemeral,udp,routeTailnet,dialerProxy);
+    return Object.hash(runtimeType,enabled,hostname,authKey,controlUrl,stateDir,interfaceName,acceptRoutes,exitNode,exitNodeAllowLanAccess,ephemeral,udp,routeTailnet,const DeepCollectionEquality().hash(_routes),dialerProxy);
 }
 
 
@@ -948,7 +956,7 @@ abstract mixin class _$TailscalePropsCopyWith<$Res> implements $TailscalePropsCo
   factory _$TailscalePropsCopyWith(_TailscaleProps value, $Res Function(_TailscaleProps) _then) = __$TailscalePropsCopyWithImpl;
 @override @useResult
 $Res call({
- bool enabled, String hostname, String authKey, String controlUrl, String stateDir, String interfaceName, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess, bool ephemeral, bool udp, bool routeTailnet, String dialerProxy
+ bool enabled, String hostname, String authKey, String controlUrl, String stateDir, String interfaceName, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess, bool ephemeral, bool udp, bool routeTailnet, List<String> routes, String dialerProxy
 });
 
 
@@ -965,7 +973,7 @@ class __$TailscalePropsCopyWithImpl<$Res>
 
 /// Create a copy of TailscaleProps
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? stateDir = null,Object? interfaceName = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,Object? ephemeral = null,Object? udp = null,Object? routeTailnet = null,Object? dialerProxy = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? stateDir = null,Object? interfaceName = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,Object? ephemeral = null,Object? udp = null,Object? routeTailnet = null,Object? routes = null,Object? dialerProxy = null,}) {
   return _then(_TailscaleProps(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,hostname: null == hostname ? _self.hostname : hostname // ignore: cast_nullable_to_non_nullable
@@ -979,7 +987,8 @@ as String,exitNodeAllowLanAccess: null == exitNodeAllowLanAccess ? _self.exitNod
 as bool,ephemeral: null == ephemeral ? _self.ephemeral : ephemeral // ignore: cast_nullable_to_non_nullable
 as bool,udp: null == udp ? _self.udp : udp // ignore: cast_nullable_to_non_nullable
 as bool,routeTailnet: null == routeTailnet ? _self.routeTailnet : routeTailnet // ignore: cast_nullable_to_non_nullable
-as bool,dialerProxy: null == dialerProxy ? _self.dialerProxy : dialerProxy // ignore: cast_nullable_to_non_nullable
+as bool,routes: null == routes ? _self._routes : routes // ignore: cast_nullable_to_non_nullable
+as List<String>,dialerProxy: null == dialerProxy ? _self.dialerProxy : dialerProxy // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

@@ -1094,6 +1094,7 @@
   "tailscaleControlServer": "コントロールサーバー",
   "tailscaleStateDirectory": "状態ディレクトリ",
   "tailscaleAcceptRoutes": "サブネットルートを受け入れる",
+  "tailscaleRoutes": "サブネットルート（CIDR、カンマ区切り）",
   "tailscaleExitNode": "出口ノード",
   "tailscaleExitNodeAllowLan": "LAN アクセスを許可",
   "tailscaleEphemeral": "一時ノード",

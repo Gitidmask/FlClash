@@ -202,6 +202,7 @@ type TailscaleStatusResult struct {
 	Addresses      []string `json:"addresses"`
 	Health         []string `json:"health"`
 	Online         bool     `json:"online"`
+	Routes         []string `json:"routes"`
 }
 
 type IDParams struct {
