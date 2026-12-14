@@ -1,5 +1,4 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/network_binding.dart';
 import 'package:fl_clash/widgets/network_binding_banner.dart';
 import 'package:flutter/widgets.dart';
@@ -10,7 +9,7 @@ import '../helpers/test_app.dart';
 
 void main() {
   setUpAll(() async {
-    await AppLocalizations.load(const Locale('en'));
+    loadAppLocalizations(const Locale('en'));
   });
 
   testWidgets('shows unavailable interfaces until the issue clears', (

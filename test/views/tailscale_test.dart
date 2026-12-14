@@ -3,8 +3,8 @@ import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/desktop/model.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/core/method.dart';
+import 'package:fl_clash/core/spill.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -54,6 +54,7 @@ class _TailscaleCore extends CoreHandlerInterface {
   Future<Object?> invokeMethod({
     required CoreMethod method,
     Object? arguments,
+    CoreResultModel? model,
     Duration? timeout,
   }) async {
     calls.add(method);
@@ -82,7 +83,7 @@ void main() {
   testWidgets('tailscale page exposes status control and info sections', (
     tester,
   ) async {
-    await AppLocalizations.load(const Locale('en'));
+    loadAppLocalizations(const Locale('en'));
     final container = ProviderContainer(
       overrides: [profilesProvider.overrideWith(TestProfiles.new)],
     );
@@ -109,7 +110,7 @@ void main() {
   testWidgets('control tab edits tailscale and its network interface', (
     tester,
   ) async {
-    await AppLocalizations.load(const Locale('en'));
+    loadAppLocalizations(const Locale('en'));
     final container = ProviderContainer(
       overrides: [profilesProvider.overrideWith(TestProfiles.new)],
     );
@@ -148,7 +149,7 @@ void main() {
   });
 
   testWidgets('global mode warns and switches to rule mode', (tester) async {
-    await AppLocalizations.load(const Locale('en'));
+    loadAppLocalizations(const Locale('en'));
     final container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
@@ -184,7 +185,7 @@ void main() {
   });
 
   testWidgets('status tab reads and logs in through Core', (tester) async {
-    await AppLocalizations.load(const Locale('en'));
+    loadAppLocalizations(const Locale('en'));
     final core = _TailscaleCore();
     final container = ProviderContainer(
       overrides: [
@@ -220,7 +221,7 @@ void main() {
   });
 
   testWidgets('online status can log out through Core', (tester) async {
-    await AppLocalizations.load(const Locale('en'));
+    loadAppLocalizations(const Locale('en'));
     final core = _TailscaleCore(
       backendState: 'Running',
       authUrl: '',
@@ -260,7 +261,7 @@ void main() {
   testWidgets('status routes fill an empty tailscale route setting', (
     tester,
   ) async {
-    await AppLocalizations.load(const Locale('en'));
+    loadAppLocalizations(const Locale('en'));
     final core = _TailscaleCore(
       backendState: 'Running',
       authUrl: '',
