@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.47.6'
+  FLUTTER_VERSION: '3.50.1'
   GO_VERSION: '1.27.1'
 
 jobs:
@@ -69,7 +69,7 @@ jobs:
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
       - name: Build Windows package
-        run: dart setup.dart windows --env stable -v
+        run: dart tool/package.dart windows --env stable --tag v0.9.5 -v
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
