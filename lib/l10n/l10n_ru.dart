@@ -4298,6 +4298,29 @@ class AppLocalizationsRu extends AppLocalizations {
       'Режимы «Глобальный» и «Прямой» обходят маршруты Tailnet. Нажмите, чтобы переключиться на режим правил.';
 
   @override
+  String get tailscaleDirect => 'Прямой';
+
+  @override
+  String get tailscaleRelay => 'Релейный';
+
+  @override
+  String get tailscaleOnline => 'В сети';
+
+  @override
+  String get tailscaleOffline => 'Не в сети';
+
+  @override
+  String get tailscaleDevices => 'Устройства';
+
+  @override
+  String tailscaleDevicesSummary(Object online, Object total) {
+    return 'В сети: $online, всего: $total';
+  }
+
+  @override
+  String get tailscaleUnknownDevice => 'Неизвестное устройство';
+
+  @override
   String get liveStatus => 'Текущее состояние';
 
   @override

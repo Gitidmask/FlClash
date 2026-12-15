@@ -1408,6 +1408,19 @@
   "tailscaleMagicDns": "MagicDNS",
   "tailscaleRuleModeRequired": "Rule mode is required",
   "tailscaleRuleModeDescription": "Global and Direct modes bypass Tailnet routes. Tap to switch to Rule mode.",
+  "tailscaleDirect": "Direct",
+  "tailscaleRelay": "Relay",
+  "tailscaleOnline": "Online",
+  "tailscaleOffline": "Offline",
+  "tailscaleDevices": "Devices",
+  "tailscaleDevicesSummary": "{online} online, {total} total",
+  "@tailscaleDevicesSummary": {
+    "placeholders": {
+      "online": {},
+      "total": {}
+    }
+  },
+  "tailscaleUnknownDevice": "Unknown device",
   "liveStatus": "Live status",
   "coreStopped": "Core stopped",
   "coreStoppedDesc": "The app lost its connection to the core",

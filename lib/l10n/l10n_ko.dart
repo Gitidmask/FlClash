@@ -4173,6 +4173,29 @@ class AppLocalizationsKo extends AppLocalizations {
       '전역 및 직접 모드는 Tailnet 경로를 우회합니다. 탭하여 규칙 모드로 전환하세요.';
 
   @override
+  String get tailscaleDirect => '직접';
+
+  @override
+  String get tailscaleRelay => '릴레이';
+
+  @override
+  String get tailscaleOnline => '온라인';
+
+  @override
+  String get tailscaleOffline => '오프라인';
+
+  @override
+  String get tailscaleDevices => '기기';
+
+  @override
+  String tailscaleDevicesSummary(Object online, Object total) {
+    return '온라인 $online대 / 전체 $total대';
+  }
+
+  @override
+  String get tailscaleUnknownDevice => '알 수 없는 기기';
+
+  @override
   String get liveStatus => '실시간 상태';
 
   @override

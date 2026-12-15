@@ -39,6 +39,16 @@ func handleTailscaleStatus(params NameParams) (TailscaleStatusResult, error) {
 	if err != nil {
 		return TailscaleStatusResult{}, err
 	}
+	peers := make([]TailscalePeer, 0, len(status.Peers))
+	for _, peer := range status.Peers {
+		peers = append(peers, TailscalePeer{
+			Hostname: peer.Hostname,
+			OS:       peer.OS,
+			Online:   peer.Online,
+			Direct:   peer.Direct,
+			Relay:    peer.Relay,
+		})
+	}
 	return TailscaleStatusResult{
 		BackendState:   status.BackendState,
 		AuthURL:        status.AuthURL,
@@ -50,6 +60,7 @@ func handleTailscaleStatus(params NameParams) (TailscaleStatusResult, error) {
 		Health:         status.Health,
 		Online:         status.Online,
 		Routes:         status.Routes,
+		Peers:          peers,
 	}, nil
 }
 

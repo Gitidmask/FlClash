@@ -7560,6 +7560,48 @@ abstract class AppLocalizations {
   /// **'Global and Direct modes bypass Tailnet routes. Tap to switch to Rule mode.'**
   String get tailscaleRuleModeDescription;
 
+  /// No description provided for @tailscaleDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get tailscaleDirect;
+
+  /// No description provided for @tailscaleRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay'**
+  String get tailscaleRelay;
+
+  /// No description provided for @tailscaleOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get tailscaleOnline;
+
+  /// No description provided for @tailscaleOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get tailscaleOffline;
+
+  /// No description provided for @tailscaleDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get tailscaleDevices;
+
+  /// No description provided for @tailscaleDevicesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{online} online, {total} total'**
+  String tailscaleDevicesSummary(Object online, Object total);
+
+  /// No description provided for @tailscaleUnknownDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown device'**
+  String get tailscaleUnknownDevice;
+
   /// No description provided for @liveStatus.
   ///
   /// In en, this message translates to:

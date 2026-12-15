@@ -194,17 +194,26 @@ type NameParams struct {
 	Name string `json:"name"`
 }
 
+type TailscalePeer struct {
+	Hostname string `json:"hostname"`
+	OS       string `json:"os"`
+	Online   bool   `json:"online"`
+	Direct   bool   `json:"direct"`
+	Relay    string `json:"relay"`
+}
+
 type TailscaleStatusResult struct {
-	BackendState   string   `json:"backend-state"`
-	AuthURL        string   `json:"auth-url"`
-	Hostname       string   `json:"hostname"`
-	ControlURL     string   `json:"control-url"`
-	InterfaceName  string   `json:"interface-name"`
-	MagicDNSSuffix string   `json:"magic-dns-suffix"`
-	Addresses      []string `json:"addresses"`
-	Health         []string `json:"health"`
-	Online         bool     `json:"online"`
-	Routes         []string `json:"routes"`
+	BackendState   string          `json:"backend-state"`
+	AuthURL        string          `json:"auth-url"`
+	Hostname       string          `json:"hostname"`
+	ControlURL     string          `json:"control-url"`
+	InterfaceName  string          `json:"interface-name"`
+	MagicDNSSuffix string          `json:"magic-dns-suffix"`
+	Addresses      []string        `json:"addresses"`
+	Health         []string        `json:"health"`
+	Online         bool            `json:"online"`
+	Routes         []string        `json:"routes"`
+	Peers          []TailscalePeer `json:"peers"`
 }
 
 type IDParams struct {

@@ -4299,6 +4299,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'Global and Direct modes bypass Tailnet routes. Tap to switch to Rule mode.';
 
   @override
+  String get tailscaleDirect => 'Direct';
+
+  @override
+  String get tailscaleRelay => 'Relay';
+
+  @override
+  String get tailscaleOnline => 'Online';
+
+  @override
+  String get tailscaleOffline => 'Offline';
+
+  @override
+  String get tailscaleDevices => 'Devices';
+
+  @override
+  String tailscaleDevicesSummary(Object online, Object total) {
+    return '$online online, $total total';
+  }
+
+  @override
+  String get tailscaleUnknownDevice => 'Unknown device';
+
+  @override
   String get liveStatus => 'Live status';
 
   @override

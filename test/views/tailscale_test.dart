@@ -27,12 +27,14 @@ class _TailscaleCore extends CoreHandlerInterface {
     this.authUrl = 'https://login.tailscale.test/abc',
     this.online = false,
     this.routes = const [],
+    this.peers = const [],
   });
 
   final String backendState;
   final String authUrl;
   final bool online;
   final List<String> routes;
+  final List<Map<String, Object?>> peers;
   final List<CoreMethod> calls = [];
 
   @override
@@ -70,6 +72,7 @@ class _TailscaleCore extends CoreHandlerInterface {
         'health': <String>[],
         'online': online,
         'routes': routes,
+        'peers': peers,
       },
       CoreMethod.tailscaleLogin || CoreMethod.tailscaleLogout => null,
       _ => null,
@@ -256,6 +259,75 @@ void main() {
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(core.calls, contains(CoreMethod.tailscaleLogout));
+  });
+
+  testWidgets('status lists tailscale peers with their connection state', (
+    tester,
+  ) async {
+    loadAppLocalizations(const Locale('en'));
+    final core = _TailscaleCore(
+      backendState: 'Running',
+      authUrl: '',
+      online: true,
+      peers: const [
+        {
+          'hostname': 'idmask-pc',
+          'os': 'linux',
+          'online': true,
+          'direct': true,
+          'relay': '',
+        },
+        {
+          'hostname': 'idmask-server',
+          'os': 'windows',
+          'online': true,
+          'direct': false,
+          'relay': 'hkg',
+        },
+        {
+          'hostname': 'matepad-air',
+          'os': 'HarmonyOS',
+          'online': false,
+          'direct': false,
+          'relay': '',
+        },
+      ],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const TailscaleProps(enabled: true),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: TailscaleView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Devices'), findsOneWidget);
+    expect(find.text('2 online, 3 total'), findsOneWidget);
+    expect(find.text('idmask-pc'), findsOneWidget);
+    expect(find.text('Linux'), findsOneWidget);
+    expect(find.text('Direct'), findsOneWidget);
+    expect(find.text('idmask-server'), findsOneWidget);
+    expect(find.text('Windows'), findsOneWidget);
+    expect(find.text('Relay · hkg'), findsOneWidget);
+    expect(find.text('matepad-air'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
   });
 
   testWidgets('status routes fill an empty tailscale route setting', (

@@ -42,4 +42,41 @@ void main() {
 
     expect(status.routes, ['10.64.173.0/24']);
   });
+
+  test('tailscale status parses peers', () {
+    final status = TailscaleStatus.fromJson({
+      'online': true,
+      'peers': [
+        {
+          'hostname': 'idmask-pc',
+          'os': 'linux',
+          'online': true,
+          'direct': true,
+          'relay': '',
+        },
+        {
+          'hostname': 'idmask-server',
+          'os': 'windows',
+          'online': true,
+          'direct': false,
+          'relay': 'hkg',
+        },
+        {
+          'hostname': 'matepad-air',
+          'os': 'HarmonyOS',
+          'online': false,
+          'direct': false,
+          'relay': '',
+        },
+      ],
+    });
+
+    expect(status.peers, hasLength(3));
+    expect(status.peers.first.hostname, 'idmask-pc');
+    expect(status.peers.first.online, isTrue);
+    expect(status.peers.first.direct, isTrue);
+    expect(status.peers[1].relay, 'hkg');
+    expect(status.peers.last.hostname, 'matepad-air');
+    expect(status.peers.last.online, isFalse);
+  });
 }

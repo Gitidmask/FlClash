@@ -4096,6 +4096,29 @@ class AppLocalizationsJa extends AppLocalizations {
       'グローバルモードとダイレクトモードでは Tailnet ルートが適用されません。タップしてルールモードに切り替えます。';
 
   @override
+  String get tailscaleDirect => 'ダイレクト';
+
+  @override
+  String get tailscaleRelay => 'リレー';
+
+  @override
+  String get tailscaleOnline => 'オンライン';
+
+  @override
+  String get tailscaleOffline => 'オフライン';
+
+  @override
+  String get tailscaleDevices => 'デバイス';
+
+  @override
+  String tailscaleDevicesSummary(Object online, Object total) {
+    return 'オンライン $online 台 / 合計 $total 台';
+  }
+
+  @override
+  String get tailscaleUnknownDevice => '不明なデバイス';
+
+  @override
   String get liveStatus => 'リアルタイムの状態';
 
   @override

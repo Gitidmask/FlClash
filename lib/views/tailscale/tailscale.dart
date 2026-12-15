@@ -135,32 +135,50 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
     final appLocalizations = context.appLocalizations;
     return BaseScaffold(
       title: appLocalizations.tailscale,
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 16 + context.bottomInset,
-        ),
-        children: [
-          SegmentedControl<_TailscaleSection>(
-            segments: [
-              (_TailscaleSection.status, appLocalizations.tailscaleStatus),
-              (_TailscaleSection.control, appLocalizations.tailscaleControl),
-              (_TailscaleSection.info, appLocalizations.tailscaleInfo),
-            ],
-            value: _section,
-            onChanged: _selectSection,
-          ),
-          switch (_section) {
-            _TailscaleSection.status => _TailscaleStatusSection(
-              status: _status,
-              error: _statusError,
-              loading: _statusLoading,
-              onLogin: _login,
-              onLogout: _logout,
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+              top: context.sectionsTopPadding,
+              bottom: 16 + context.bottomInset,
             ),
-            _TailscaleSection.control => const _TailscaleControlSection(),
-            _TailscaleSection.info => const _TailscaleInfoSection(),
-          },
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SegmentedControl<_TailscaleSection>(
+                    segments: [
+                      (
+                        _TailscaleSection.status,
+                        appLocalizations.tailscaleStatus,
+                      ),
+                      (
+                        _TailscaleSection.control,
+                        appLocalizations.tailscaleControl,
+                      ),
+                      (_TailscaleSection.info, appLocalizations.tailscaleInfo),
+                    ],
+                    value: _section,
+                    onChanged: _selectSection,
+                  ),
+                ),
+                switch (_section) {
+                  _TailscaleSection.status => _TailscaleStatusSection(
+                    status: _status,
+                    error: _statusError,
+                    loading: _statusLoading,
+                    onLogin: _login,
+                    onLogout: _logout,
+                  ),
+                  _TailscaleSection.control => const SliverToBoxAdapter(
+                    child: _TailscaleControlSection(),
+                  ),
+                  _TailscaleSection.info => const SliverToBoxAdapter(
+                    child: _TailscaleInfoSection(),
+                  ),
+                },
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -208,140 +226,251 @@ class _TailscaleStatusSection extends ConsumerWidget {
         : interfaceName.isNotEmpty
         ? interfaceName
         : globalInterfaceName;
-    return generateSection(
-      title: appLocalizations.tailscaleStatus,
-      items: [
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.verified),
-          title: Text(appLocalizations.enabled),
-          trailing: Text(
-            props.enabled ? appLocalizations.yes : appLocalizations.no,
-          ),
-        ),
-        if (props.enabled) ...[
-          if (props.routeTailnet && mode != Mode.rule)
-            ListItem(
-              leading: const GlyphIcon(AppGlyphs.warning),
-              title: Text(appLocalizations.tailscaleRuleModeRequired),
-              subtitle: Text(appLocalizations.tailscaleRuleModeDescription),
-              trailing: Text(appLocalizations.rule),
-              onTap: () =>
-                  ref.read(setupActionProvider.notifier).changeMode(Mode.rule),
-            ),
-          if (!connected)
-            ListItem(
-              leading: const GlyphIcon(AppGlyphs.info),
-              title: Text(appLocalizations.tailscaleWaitingForCore),
-            )
-          else if (loading && runtime == null)
-            ListItem(
-              leading: const GlyphIcon(AppGlyphs.clock),
-              title: Text(appLocalizations.loading),
-            )
-          else if (error != null)
-            ListItem(
-              leading: const GlyphIcon(AppGlyphs.error),
-              title: Text(appLocalizations.error),
-              subtitle: Text(error!),
-            )
-          else if (runtime != null) ...[
-            if (runtime.backendState.isNotEmpty)
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.status),
-                title: Text(appLocalizations.tailscaleBackendState),
-                trailing: Text(
-                  _tailscaleStateLabel(appLocalizations, runtime.backendState),
-                ),
-              ),
-            if (runtime.addresses.isNotEmpty)
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.devices),
-                title: Text(appLocalizations.tailscaleNodeAddress),
-                subtitle: Text(runtime.addresses.join(', ')),
-              ),
-            if (runtime.routes.isNotEmpty)
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.rules),
-                title: Text(appLocalizations.tailscaleRoutes),
-                subtitle: Text(runtime.routes.join(', ')),
-              ),
-            if (runtime.health.isNotEmpty)
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.warning),
-                title: Text(appLocalizations.tailscaleHealth),
-                subtitle: Text(runtime.health.join('\n')),
-              ),
-            if (runtime.health.isEmpty)
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: generateSection(
+            title: appLocalizations.tailscaleStatus,
+            items: [
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.verified),
-                title: Text(appLocalizations.tailscaleHealth),
-                trailing: Text(appLocalizations.tailscaleNoHealthIssues),
+                title: Text(appLocalizations.enabled),
+                trailing: Text(
+                  props.enabled ? appLocalizations.yes : appLocalizations.no,
+                ),
               ),
-            if (runtime.authUrl.isNotEmpty)
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.link),
-                title: Text(appLocalizations.tailscaleLoginUrl),
-                subtitle: Text(runtime.authUrl),
-                trailing: const GlyphIcon(AppGlyphs.openExternal),
-                onTap: () => dialogs.openUrl(runtime.authUrl),
-              ),
-            if (runtime.needsLogin)
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.account),
-                title: Text(appLocalizations.tailscaleLogin),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(onLogin()),
-              ),
-            if (runtime.online)
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.lockOpen),
-                title: Text(appLocalizations.tailscaleLogout),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(onLogout()),
-              ),
-          ],
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.devices),
-            title: Text(appLocalizations.hostname),
-            trailing: Text(
-              shownHostname.isEmpty
-                  ? appLocalizations.defaultText
-                  : shownHostname,
-            ),
+              if (props.enabled) ...[
+                if (props.routeTailnet && mode != Mode.rule)
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.warning),
+                    title: Text(appLocalizations.tailscaleRuleModeRequired),
+                    subtitle: Text(
+                      appLocalizations.tailscaleRuleModeDescription,
+                    ),
+                    trailing: Text(appLocalizations.rule),
+                    onTap: () => ref
+                        .read(setupActionProvider.notifier)
+                        .changeMode(Mode.rule),
+                  ),
+                if (!connected)
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.info),
+                    title: Text(appLocalizations.tailscaleWaitingForCore),
+                  )
+                else if (loading && runtime == null)
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.clock),
+                    title: Text(appLocalizations.loading),
+                  )
+                else if (error != null)
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.error),
+                    title: Text(appLocalizations.error),
+                    subtitle: Text(error!),
+                  )
+                else if (runtime != null) ...[
+                  if (runtime.backendState.isNotEmpty)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.status),
+                      title: Text(appLocalizations.tailscaleBackendState),
+                      trailing: Text(
+                        _tailscaleStateLabel(
+                          appLocalizations,
+                          runtime.backendState,
+                        ),
+                      ),
+                    ),
+                  if (runtime.addresses.isNotEmpty)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.devices),
+                      title: Text(appLocalizations.tailscaleNodeAddress),
+                      subtitle: Text(runtime.addresses.join(', ')),
+                    ),
+                  if (runtime.routes.isNotEmpty)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.rules),
+                      title: Text(appLocalizations.tailscaleRoutes),
+                      subtitle: Text(runtime.routes.join(', ')),
+                    ),
+                  if (runtime.health.isNotEmpty)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.warning),
+                      title: Text(appLocalizations.tailscaleHealth),
+                      subtitle: Text(runtime.health.join('\n')),
+                    ),
+                  if (runtime.health.isEmpty)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.verified),
+                      title: Text(appLocalizations.tailscaleHealth),
+                      trailing: Text(appLocalizations.tailscaleNoHealthIssues),
+                    ),
+                  if (runtime.authUrl.isNotEmpty)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.link),
+                      title: Text(appLocalizations.tailscaleLoginUrl),
+                      subtitle: Text(runtime.authUrl),
+                      trailing: const GlyphIcon(AppGlyphs.openExternal),
+                      onTap: () => dialogs.openUrl(runtime.authUrl),
+                    ),
+                  if (runtime.needsLogin)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.account),
+                      title: Text(appLocalizations.tailscaleLogin),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(onLogin()),
+                    ),
+                  if (runtime.online)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.lockOpen),
+                      title: Text(appLocalizations.tailscaleLogout),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(onLogout()),
+                    ),
+                ],
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.devices),
+                  title: Text(appLocalizations.hostname),
+                  trailing: Text(
+                    shownHostname.isEmpty
+                        ? appLocalizations.defaultText
+                        : shownHostname,
+                  ),
+                ),
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.wifi),
+                  title: Text(appLocalizations.interfaceName),
+                  trailing: Text(
+                    shownInterfaceName.isEmpty
+                        ? appLocalizations.tailscaleFollowGlobalInterface
+                        : shownInterfaceName,
+                  ),
+                ),
+                if (runtime != null && runtime.controlUrl.isNotEmpty)
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.link),
+                    title: Text(appLocalizations.tailscaleControlServer),
+                    subtitle: Text(runtime.controlUrl),
+                  ),
+                if (runtime != null && runtime.magicDnsSuffix.isNotEmpty)
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.dns),
+                    title: Text(appLocalizations.tailscaleMagicDns),
+                    subtitle: Text(runtime.magicDnsSuffix),
+                  ),
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.shuffle),
+                  title: Text(appLocalizations.tailscaleRouteTailnet),
+                  trailing: Text(
+                    props.routeTailnet
+                        ? appLocalizations.yes
+                        : appLocalizations.no,
+                  ),
+                ),
+              ],
+            ],
+            footer: appLocalizations.tailscaleNetworkDescription,
           ),
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.wifi),
-            title: Text(appLocalizations.interfaceName),
-            trailing: Text(
-              shownInterfaceName.isEmpty
-                  ? appLocalizations.tailscaleFollowGlobalInterface
-                  : shownInterfaceName,
-            ),
-          ),
-          if (runtime != null && runtime.controlUrl.isNotEmpty)
-            ListItem(
-              leading: const GlyphIcon(AppGlyphs.link),
-              title: Text(appLocalizations.tailscaleControlServer),
-              subtitle: Text(runtime.controlUrl),
-            ),
-          if (runtime != null && runtime.magicDnsSuffix.isNotEmpty)
-            ListItem(
-              leading: const GlyphIcon(AppGlyphs.dns),
-              title: Text(appLocalizations.tailscaleMagicDns),
-              subtitle: Text(runtime.magicDnsSuffix),
-            ),
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.shuffle),
-            title: Text(appLocalizations.tailscaleRouteTailnet),
-            trailing: Text(
-              props.routeTailnet ? appLocalizations.yes : appLocalizations.no,
-            ),
-          ),
-        ],
+        ),
+        if (runtime != null && runtime.peers.isNotEmpty)
+          _TailscalePeerSliver(peers: runtime.peers),
       ],
-      footer: appLocalizations.tailscaleNetworkDescription,
     );
   }
+}
+
+class _TailscalePeerSliver extends StatelessWidget {
+  final List<TailscalePeer> peers;
+
+  const _TailscalePeerSliver({required this.peers});
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    final onlineCount = peers.where((peer) => peer.online).length;
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: ListHeader(
+            title: appLocalizations.tailscaleDevices,
+            caption: appLocalizations.tailscaleDevicesSummary(
+              onlineCount,
+              peers.length,
+            ),
+          ),
+        ),
+        SliverPrismList(
+          itemCount: peers.length,
+          itemBuilder: (context, index) => ItemPositionProvider(
+            position: ItemPosition.get(index, peers.length),
+            child: _TailscalePeerItem(peer: peers[index]),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TailscalePeerItem extends StatelessWidget {
+  final TailscalePeer peer;
+
+  const _TailscalePeerItem({required this.peer});
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    final colorScheme = context.colorScheme;
+    final os = _tailscaleOsLabel(peer.os);
+    return ListItem(
+      leading: GlyphIcon(
+        AppGlyphs.devices,
+        color: peer.online ? colorScheme.success : colorScheme.onSurfaceVariant,
+      ),
+      title: Text(
+        peer.hostname.isEmpty
+            ? appLocalizations.tailscaleUnknownDevice
+            : peer.hostname,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: os.isEmpty ? null : Text(os),
+      trailing: _buildStatus(context, appLocalizations),
+    );
+  }
+
+  Widget _buildStatus(BuildContext context, AppLocalizations appLocalizations) {
+    final colorScheme = context.colorScheme;
+    if (!peer.online) {
+      return Text(
+        appLocalizations.tailscaleOffline,
+        style: TextStyle(color: colorScheme.onSurfaceVariant),
+      );
+    }
+    if (peer.direct) {
+      return Text(
+        appLocalizations.tailscaleDirect,
+        style: TextStyle(color: colorScheme.success),
+      );
+    }
+    final relay = peer.relay.trim();
+    if (relay.isEmpty) {
+      return Text(
+        appLocalizations.tailscaleOnline,
+        style: TextStyle(color: colorScheme.onSurfaceVariant),
+      );
+    }
+    return Text(
+      '${appLocalizations.tailscaleRelay} · $relay',
+      style: TextStyle(color: colorScheme.warning),
+    );
+  }
+}
+
+String _tailscaleOsLabel(String os) {
+  final value = os.trim();
+  if (value.isEmpty || value != value.toLowerCase()) {
+    return value;
+  }
+  return value[0].toUpperCase() + value.substring(1);
 }
 
 class _TailscaleControlSection extends StatelessWidget {

@@ -4046,6 +4046,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailscaleRuleModeDescription => '全局和直连模式会绕过 Tailnet 路由。点按切换到规则模式。';
 
   @override
+  String get tailscaleDirect => '直连';
+
+  @override
+  String get tailscaleRelay => '中继';
+
+  @override
+  String get tailscaleOnline => '在线';
+
+  @override
+  String get tailscaleOffline => '离线';
+
+  @override
+  String get tailscaleDevices => '设备';
+
+  @override
+  String tailscaleDevicesSummary(Object online, Object total) {
+    return '$online 台在线，共 $total 台';
+  }
+
+  @override
+  String get tailscaleUnknownDevice => '未知设备';
+
+  @override
   String get liveStatus => '实时状态';
 
   @override

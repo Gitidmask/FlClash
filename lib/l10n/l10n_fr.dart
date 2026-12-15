@@ -4350,6 +4350,29 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les modes Global et Direct contournent les routes Tailnet. Touchez pour passer au mode Règles.';
 
   @override
+  String get tailscaleDirect => 'Direct';
+
+  @override
+  String get tailscaleRelay => 'Relais';
+
+  @override
+  String get tailscaleOnline => 'En ligne';
+
+  @override
+  String get tailscaleOffline => 'Hors ligne';
+
+  @override
+  String get tailscaleDevices => 'Appareils';
+
+  @override
+  String tailscaleDevicesSummary(Object online, Object total) {
+    return '$online en ligne, $total au total';
+  }
+
+  @override
+  String get tailscaleUnknownDevice => 'Appareil inconnu';
+
+  @override
   String get liveStatus => 'État en direct';
 
   @override

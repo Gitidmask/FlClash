@@ -126,6 +126,15 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
         'addresses': ['100.64.0.1'],
         'health': <String>[],
         'online': true,
+        'peers': [
+          {
+            'hostname': 'idmask-pc',
+            'os': 'linux',
+            'online': true,
+            'direct': false,
+            'relay': 'hkg',
+          },
+        ],
       },
       CoreMethod.ruleSetCompile => {'behavior': 'ipcidr', 'format': 'text'},
       CoreMethod.ruleSetDump => '/home/responses/2.yaml',
@@ -717,6 +726,11 @@ void main() {
     expect(status.backendState, 'Running');
     expect(status.addresses, ['100.64.0.1']);
     expect(status.online, isTrue);
+    expect(status.peers, hasLength(1));
+    expect(status.peers.single.hostname, 'idmask-pc');
+    expect(status.peers.single.online, isTrue);
+    expect(status.peers.single.direct, isFalse);
+    expect(status.peers.single.relay, 'hkg');
   });
 
   test('setupConfig names a base only when the Core applies one', () async {

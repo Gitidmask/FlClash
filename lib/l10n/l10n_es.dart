@@ -4346,6 +4346,29 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los modos Global y Directo omiten las rutas de Tailnet. Toca para cambiar al modo Reglas.';
 
   @override
+  String get tailscaleDirect => 'Directo';
+
+  @override
+  String get tailscaleRelay => 'Relé';
+
+  @override
+  String get tailscaleOnline => 'En línea';
+
+  @override
+  String get tailscaleOffline => 'Sin conexión';
+
+  @override
+  String get tailscaleDevices => 'Dispositivos';
+
+  @override
+  String tailscaleDevicesSummary(Object online, Object total) {
+    return '$online en línea, $total en total';
+  }
+
+  @override
+  String get tailscaleUnknownDevice => 'Dispositivo desconocido';
+
+  @override
   String get liveStatus => 'Estado en vivo';
 
   @override
