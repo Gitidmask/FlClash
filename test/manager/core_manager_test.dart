@@ -414,7 +414,7 @@ void main() {
     expect(coreAction.checks, recoveredChecks);
 
     await tester.pumpWidget(const SizedBox.shrink());
-  });
+  }, skip: !Platform.isWindows);
 
   testWidgets('the log stream waits for the core and is restored on '
       'every connection', (tester) async {

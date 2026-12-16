@@ -529,7 +529,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(child: TailscaleView()),
+        child: const TestApp(locale: Locale('zh'), child: TailscaleView()),
       ),
     );
     await tester.pumpAndSettle();

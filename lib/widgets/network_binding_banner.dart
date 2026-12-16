@@ -45,10 +45,9 @@ class NetworkBindingBanner extends ConsumerWidget {
                     tailscaleIssue
                         ? localizations.tailscale
                         : localizations.interfaceNameMode,
-                    style: DefaultTextStyle.of(context).style.copyWith(
-                      color: colorScheme.onErrorContainer,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AppTextStyle.body
+                        .of(context, emphasized: true)
+                        .copyWith(color: colorScheme.onErrorContainer),
                   ),
                   const SizedBox(height: 2),
                   Text(
