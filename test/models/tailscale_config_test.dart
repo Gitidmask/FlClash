@@ -79,4 +79,41 @@ void main() {
     expect(status.peers.last.hostname, 'matepad-air');
     expect(status.peers.last.online, isFalse);
   });
+
+  test('tailscale peer exposes activity, relay and addresses', () {
+    final peer = TailscalePeer.fromJson({
+      'hostname': 'idmask-server',
+      'os': 'windows',
+      'online': true,
+      'active': true,
+      'direct': false,
+      'peer-relay': '',
+      'relay': 'lax',
+      'relay-name': 'Los Angeles',
+      'addresses': ['100.64.0.2', 'fd7a:115c:a1e0::2'],
+    });
+
+    expect(peer.active, isTrue);
+    expect(peer.direct, isFalse);
+    expect(peer.peerRelay, isEmpty);
+    expect(peer.relay, 'lax');
+    expect(peer.relayName, 'Los Angeles');
+    expect(peer.addresses, ['100.64.0.2', 'fd7a:115c:a1e0::2']);
+  });
+
+  test('tailscale ping result parses latency and route mode', () {
+    final result = TailscalePingResult.fromJson({
+      'latency-ms': 1166,
+      'direct': false,
+      'peer-relay': '',
+      'relay': 'lax',
+      'relay-name': 'Los Angeles',
+    });
+
+    expect(result.latencyMs, 1166);
+    expect(result.direct, isFalse);
+    expect(result.peerRelay, isEmpty);
+    expect(result.relay, 'lax');
+    expect(result.relayName, 'Los Angeles');
+  });
 }

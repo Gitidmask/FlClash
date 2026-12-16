@@ -123,6 +123,61 @@ void main() {
     });
 
     test(
+      'requires an explicit Tailscale interface beside a global selection',
+      () async {
+        var listed = false;
+        listNetworkInterfaces = ({bool includeLoopback = false}) async {
+          listed = true;
+          return [
+            testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+          ];
+        };
+
+        final check = await checkNetworkBinding(
+          config: const PatchClashConfig(
+            interfaceNameMode: InterfaceNameMode.custom,
+            interfaceName: 'Ethernet',
+          ),
+          tailscale: const TailscaleProps(enabled: true),
+        );
+
+        expect(check.tailscaleSelectionMissing, isTrue);
+        expect(check.selectionMissing, isFalse);
+        expect(check.unavailableNames, isEmpty);
+        expect(check.isHealthy, isFalse);
+        expect(listed, isFalse);
+      },
+    );
+
+    test(
+      'rejects a Tailscale dialer proxy with a selected interface',
+      () async {
+        var listed = false;
+        listNetworkInterfaces = ({bool includeLoopback = false}) async {
+          listed = true;
+          return [
+            testNetworkInterface('WLAN', addresses: ['192.168.43.20']),
+          ];
+        };
+
+        final check = await checkNetworkBinding(
+          config: const PatchClashConfig(),
+          tailscale: const TailscaleProps(
+            enabled: true,
+            interfaceName: 'WLAN',
+            dialerProxy: 'Proxy',
+          ),
+        );
+
+        expect(check.tailscaleDialerProxyConflict, isTrue);
+        expect(check.selectionMissing, isFalse);
+        expect(check.unavailableNames, isEmpty);
+        expect(check.isHealthy, isFalse);
+        expect(listed, isFalse);
+      },
+    );
+
+    test(
       'does not enumerate interfaces without an explicit selection',
       () async {
         var listed = false;

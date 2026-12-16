@@ -7584,6 +7584,186 @@ abstract class AppLocalizations {
   /// **'Offline'**
   String get tailscaleOffline;
 
+  /// No description provided for @tailscaleInterfaceRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a network interface for Tailscale before starting'**
+  String get tailscaleInterfaceRequired;
+
+  /// No description provided for @tailscaleDialerProxyNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale cannot use a dialer proxy when a network interface is selected'**
+  String get tailscaleDialerProxyNotAllowed;
+
+  /// No description provided for @tailscaleInterfaceNotSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'No network interface selected'**
+  String get tailscaleInterfaceNotSelected;
+
+  /// No description provided for @tailscaleDerpNyc.
+  ///
+  /// In en, this message translates to:
+  /// **'New York City'**
+  String get tailscaleDerpNyc;
+
+  /// No description provided for @tailscaleDerpSfo.
+  ///
+  /// In en, this message translates to:
+  /// **'San Francisco'**
+  String get tailscaleDerpSfo;
+
+  /// No description provided for @tailscaleDerpSin.
+  ///
+  /// In en, this message translates to:
+  /// **'Singapore'**
+  String get tailscaleDerpSin;
+
+  /// No description provided for @tailscaleDerpFra.
+  ///
+  /// In en, this message translates to:
+  /// **'Frankfurt'**
+  String get tailscaleDerpFra;
+
+  /// No description provided for @tailscaleDerpSyd.
+  ///
+  /// In en, this message translates to:
+  /// **'Sydney'**
+  String get tailscaleDerpSyd;
+
+  /// No description provided for @tailscaleDerpBom.
+  ///
+  /// In en, this message translates to:
+  /// **'Mumbai'**
+  String get tailscaleDerpBom;
+
+  /// No description provided for @tailscaleDerpTok.
+  ///
+  /// In en, this message translates to:
+  /// **'Tokyo'**
+  String get tailscaleDerpTok;
+
+  /// No description provided for @tailscaleDerpLhr.
+  ///
+  /// In en, this message translates to:
+  /// **'London'**
+  String get tailscaleDerpLhr;
+
+  /// No description provided for @tailscaleDerpDfw.
+  ///
+  /// In en, this message translates to:
+  /// **'Dallas'**
+  String get tailscaleDerpDfw;
+
+  /// No description provided for @tailscaleDerpSea.
+  ///
+  /// In en, this message translates to:
+  /// **'Seattle'**
+  String get tailscaleDerpSea;
+
+  /// No description provided for @tailscaleDerpSao.
+  ///
+  /// In en, this message translates to:
+  /// **'São Paulo'**
+  String get tailscaleDerpSao;
+
+  /// No description provided for @tailscaleDerpOrd.
+  ///
+  /// In en, this message translates to:
+  /// **'Chicago'**
+  String get tailscaleDerpOrd;
+
+  /// No description provided for @tailscaleDerpDen.
+  ///
+  /// In en, this message translates to:
+  /// **'Denver'**
+  String get tailscaleDerpDen;
+
+  /// No description provided for @tailscaleDerpAms.
+  ///
+  /// In en, this message translates to:
+  /// **'Amsterdam'**
+  String get tailscaleDerpAms;
+
+  /// No description provided for @tailscaleDerpJnb.
+  ///
+  /// In en, this message translates to:
+  /// **'Johannesburg'**
+  String get tailscaleDerpJnb;
+
+  /// No description provided for @tailscaleDerpMia.
+  ///
+  /// In en, this message translates to:
+  /// **'Miami'**
+  String get tailscaleDerpMia;
+
+  /// No description provided for @tailscaleDerpLax.
+  ///
+  /// In en, this message translates to:
+  /// **'Los Angeles'**
+  String get tailscaleDerpLax;
+
+  /// No description provided for @tailscaleDerpPar.
+  ///
+  /// In en, this message translates to:
+  /// **'Paris'**
+  String get tailscaleDerpPar;
+
+  /// No description provided for @tailscaleDerpMad.
+  ///
+  /// In en, this message translates to:
+  /// **'Madrid'**
+  String get tailscaleDerpMad;
+
+  /// No description provided for @tailscaleDerpHkg.
+  ///
+  /// In en, this message translates to:
+  /// **'Hong Kong'**
+  String get tailscaleDerpHkg;
+
+  /// No description provided for @tailscaleDerpTor.
+  ///
+  /// In en, this message translates to:
+  /// **'Toronto'**
+  String get tailscaleDerpTor;
+
+  /// No description provided for @tailscaleDerpWaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Warsaw'**
+  String get tailscaleDerpWaw;
+
+  /// No description provided for @tailscaleDerpDbi.
+  ///
+  /// In en, this message translates to:
+  /// **'Dubai'**
+  String get tailscaleDerpDbi;
+
+  /// No description provided for @tailscaleDerpNai.
+  ///
+  /// In en, this message translates to:
+  /// **'Nairobi'**
+  String get tailscaleDerpNai;
+
+  /// No description provided for @tailscaleDerpNue.
+  ///
+  /// In en, this message translates to:
+  /// **'Nuremberg'**
+  String get tailscaleDerpNue;
+
+  /// No description provided for @tailscaleDerpIad.
+  ///
+  /// In en, this message translates to:
+  /// **'Washington, D.C.'**
+  String get tailscaleDerpIad;
+
+  /// No description provided for @tailscaleDerpHel.
+  ///
+  /// In en, this message translates to:
+  /// **'Helsinki'**
+  String get tailscaleDerpHel;
+
   /// No description provided for @tailscaleDevices.
   ///
   /// In en, this message translates to:

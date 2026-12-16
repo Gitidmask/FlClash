@@ -131,10 +131,21 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
             'hostname': 'idmask-pc',
             'os': 'linux',
             'online': true,
+            'active': true,
             'direct': false,
+            'peer-relay': '',
             'relay': 'hkg',
+            'relay-name': 'Hong Kong',
+            'addresses': ['100.64.0.2', 'fd7a:115c:a1e0::2'],
           },
         ],
+      },
+      CoreMethod.tailscalePing => {
+        'latency-ms': 1166,
+        'direct': false,
+        'peer-relay': '',
+        'relay': 'hkg',
+        'relay-name': 'Hong Kong',
       },
       CoreMethod.ruleSetCompile => {'behavior': 'ipcidr', 'format': 'text'},
       CoreMethod.ruleSetDump => '/home/responses/2.yaml',
@@ -729,8 +740,27 @@ void main() {
     expect(status.peers, hasLength(1));
     expect(status.peers.single.hostname, 'idmask-pc');
     expect(status.peers.single.online, isTrue);
+    expect(status.peers.single.active, isTrue);
     expect(status.peers.single.direct, isFalse);
     expect(status.peers.single.relay, 'hkg');
+    expect(status.peers.single.relayName, 'Hong Kong');
+    expect(status.peers.single.addresses, ['100.64.0.2', 'fd7a:115c:a1e0::2']);
+  });
+
+  test('tailscale ping sends the peer address', () async {
+    final handler = _RecordingCoreHandler();
+
+    final result = await handler.pingTailscale('TS', '100.64.0.2');
+
+    expect(CoreMethod.tailscalePing.wireName, 'tailscale.ping');
+    expect(handler.calls[CoreMethod.tailscalePing], {
+      'name': 'TS',
+      'address': '100.64.0.2',
+    });
+    expect(result.latencyMs, 1166);
+    expect(result.direct, isFalse);
+    expect(result.relay, 'hkg');
+    expect(result.relayName, 'Hong Kong');
   });
 
   test('setupConfig names a base only when the Core applies one', () async {

@@ -67,4 +67,46 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('asks for a Tailscale interface before starting', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container
+        .read(networkBindingFailureProvider.notifier)
+        .show(const NetworkBindingIssue.tailscaleNotSelected());
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const HostApp(home: NetworkBindingBanner()),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.text(currentAppLocalizations.tailscaleInterfaceRequired),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('rejects a Tailscale dialer proxy', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container
+        .read(networkBindingFailureProvider.notifier)
+        .show(const NetworkBindingIssue.tailscaleDialerProxy());
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const HostApp(home: NetworkBindingBanner()),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.text(currentAppLocalizations.tailscaleDialerProxyNotAllowed),
+      findsOneWidget,
+    );
+  });
 }

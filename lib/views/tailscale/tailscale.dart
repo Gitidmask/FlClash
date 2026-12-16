@@ -16,6 +16,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum _TailscaleSection { status, control, info }
 
+const _tailscalePollsBetweenPings = 5;
+const _tailscalePingConcurrency = 4;
+const _tailscalePingTimeout = Duration(seconds: 3);
+
 class TailscaleView extends ConsumerStatefulWidget {
   const TailscaleView({super.key});
 
@@ -29,6 +33,10 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
   TailscaleStatus? _status;
   String? _statusError;
   var _statusLoading = false;
+  final Map<String, TailscalePingResult> _peerLatencies = {};
+  var _pollsUntilPing = 0;
+  var _pingGeneration = 0;
+  int? _activePingGeneration;
 
   CoreController get _core => ref.read(coreHandlerProvider);
 
@@ -40,14 +48,22 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
     final enabled = ref.read(tailscaleSettingProvider).enabled;
     final connected = ref.read(coreStatusProvider) == CoreStatus.connected;
     if (!enabled || !connected) {
+      if (!isCurrent()) {
+        return;
+      }
+      _invalidatePeerPings();
       if (!isCurrent() ||
-          (_status == null && _statusError == null && !_statusLoading)) {
+          (_status == null &&
+              _statusError == null &&
+              !_statusLoading &&
+              _peerLatencies.isEmpty)) {
         return;
       }
       setState(() {
         _status = null;
         _statusError = null;
         _statusLoading = false;
+        _peerLatencies.clear();
       });
       return;
     }
@@ -59,16 +75,39 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
       if (!isCurrent()) {
         return;
       }
+      final shouldProbe = _section == _TailscaleSection.status && status.online;
+      final targets = shouldProbe
+          ? _tailscalePingTargets(status)
+          : const <String>[];
+      final targetSet = targets.toSet();
+      var probeDue = false;
       setState(() {
         _status = status;
         _statusError = null;
         _statusLoading = false;
+        _peerLatencies.removeWhere((address, _) {
+          return !shouldProbe || !targetSet.contains(address);
+        });
+        if (shouldProbe && targets.isNotEmpty && _pollsUntilPing <= 0) {
+          _pollsUntilPing = _tailscalePollsBetweenPings;
+          probeDue = true;
+        } else if (shouldProbe && targets.isNotEmpty) {
+          _pollsUntilPing--;
+        } else {
+          _pollsUntilPing = 0;
+        }
       });
       _syncRoutes(status);
+      if (!shouldProbe || targets.isEmpty) {
+        _invalidatePeerPings();
+      } else if (probeDue) {
+        _startPeerPings(targets, isCurrent);
+      }
     } catch (error) {
       if (!isCurrent()) {
         return;
       }
+      _invalidatePeerPings();
       commonPrint.log(
         'tailscale status error: $error',
         logLevel: coreFailureLogLevel(error),
@@ -77,6 +116,7 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
         _status = null;
         _statusError = error.toString();
         _statusLoading = false;
+        _peerLatencies.clear();
       });
     }
   }
@@ -85,13 +125,116 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
     if (_section == section) {
       return;
     }
-    setState(() => _section = section);
-    if (section == _TailscaleSection.status ||
-        section == _TailscaleSection.control) {
+    setState(() {
+      _section = section;
+      if (section != _TailscaleSection.status) {
+        _peerLatencies.clear();
+      }
+    });
+    if (section == _TailscaleSection.status) {
+      _invalidatePeerPings();
+      restartPolling();
+    } else if (section == _TailscaleSection.control) {
+      _invalidatePeerPings();
       startPolling();
     } else {
       stopPolling();
     }
+  }
+
+  @override
+  void stopPolling() {
+    _invalidatePeerPings();
+    _peerLatencies.clear();
+    super.stopPolling();
+  }
+
+  void _invalidatePeerPings() {
+    _pingGeneration++;
+    _activePingGeneration = null;
+    _pollsUntilPing = 0;
+  }
+
+  void _startPeerPings(List<String> addresses, bool Function() isCurrent) {
+    if (_activePingGeneration == _pingGeneration) {
+      return;
+    }
+    final generation = ++_pingGeneration;
+    _activePingGeneration = generation;
+    unawaited(_probePeers(addresses, generation, isCurrent));
+  }
+
+  Future<void> _probePeers(
+    List<String> addresses,
+    int generation,
+    bool Function() isCurrent,
+  ) async {
+    var nextIndex = 0;
+    Future<void> worker() async {
+      while (true) {
+        if (!_isPingCurrent(generation, isCurrent)) {
+          return;
+        }
+        if (nextIndex >= addresses.length) {
+          return;
+        }
+        final address = addresses[nextIndex++];
+        if (!_isCurrentOnlinePeer(address)) {
+          continue;
+        }
+        try {
+          final result = await _core
+              .pingTailscale(tailscaleProxyName, address)
+              .timeout(_tailscalePingTimeout);
+          if (!_isPingCurrent(generation, isCurrent) || !mounted) {
+            return;
+          }
+          if (!_isCurrentOnlinePeer(address)) {
+            continue;
+          }
+          setState(() => _peerLatencies[address] = result);
+        } catch (error) {
+          if (!_isPingCurrent(generation, isCurrent) || !mounted) {
+            return;
+          }
+          setState(() => _peerLatencies.remove(address));
+          commonPrint.log(
+            'tailscale ping $address error: $error',
+            logLevel: coreFailureLogLevel(error),
+          );
+        }
+      }
+    }
+
+    final workerCount = addresses.length < _tailscalePingConcurrency
+        ? addresses.length
+        : _tailscalePingConcurrency;
+    await Future.wait([
+      for (var index = 0; index < workerCount; index++) worker(),
+    ]);
+    if (generation == _pingGeneration && _activePingGeneration == generation) {
+      _activePingGeneration = null;
+    }
+  }
+
+  bool _isPingCurrent(int generation, bool Function() isCurrent) {
+    return mounted &&
+        _section == _TailscaleSection.status &&
+        generation == _pingGeneration &&
+        isCurrent();
+  }
+
+  bool _isCurrentOnlinePeer(String address) {
+    final status = _status;
+    if (status == null || !status.online) {
+      return false;
+    }
+    for (final peer in status.peers) {
+      if (peer.online && _tailscalePeerAddress(peer) == address) {
+        return true;
+      }
+    }
+    return false;
   }
 
   void _syncRoutes(TailscaleStatus status) {
@@ -166,6 +309,7 @@ class _TailscaleViewState extends ConsumerState<TailscaleView>
                     status: _status,
                     error: _statusError,
                     loading: _statusLoading,
+                    peerLatencies: _peerLatencies,
                     onLogin: _login,
                     onLogout: _logout,
                   ),
@@ -189,6 +333,7 @@ class _TailscaleStatusSection extends ConsumerWidget {
   final TailscaleStatus? status;
   final String? error;
   final bool loading;
+  final Map<String, TailscalePingResult> peerLatencies;
   final Future<void> Function() onLogin;
   final Future<void> Function() onLogout;
 
@@ -196,6 +341,7 @@ class _TailscaleStatusSection extends ConsumerWidget {
     required this.status,
     required this.error,
     required this.loading,
+    required this.peerLatencies,
     required this.onLogin,
     required this.onLogout,
   });
@@ -207,13 +353,6 @@ class _TailscaleStatusSection extends ConsumerWidget {
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
-    final globalInterfaceName = ref.watch(
-      patchClashConfigProvider.select(
-        (state) => state.interfaceNameMode == InterfaceNameMode.custom
-            ? state.interfaceName.trim()
-            : '',
-      ),
-    );
     final connected = ref.watch(coreStatusProvider) == CoreStatus.connected;
     final hostname = props.hostname.trim();
     final interfaceName = props.interfaceName.trim();
@@ -222,10 +361,8 @@ class _TailscaleStatusSection extends ConsumerWidget {
         ? runtime!.hostname
         : hostname;
     final shownInterfaceName = runtime?.interfaceName.trim().isNotEmpty == true
-        ? runtime!.interfaceName
-        : interfaceName.isNotEmpty
-        ? interfaceName
-        : globalInterfaceName;
+        ? runtime!.interfaceName.trim()
+        : interfaceName;
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
@@ -341,7 +478,7 @@ class _TailscaleStatusSection extends ConsumerWidget {
                   title: Text(appLocalizations.interfaceName),
                   trailing: Text(
                     shownInterfaceName.isEmpty
-                        ? appLocalizations.tailscaleFollowGlobalInterface
+                        ? appLocalizations.tailscaleInterfaceNotSelected
                         : shownInterfaceName,
                   ),
                 ),
@@ -372,7 +509,7 @@ class _TailscaleStatusSection extends ConsumerWidget {
           ),
         ),
         if (runtime != null && runtime.peers.isNotEmpty)
-          _TailscalePeerSliver(peers: runtime.peers),
+          _TailscalePeerSliver(peers: runtime.peers, latencies: peerLatencies),
       ],
     );
   }
@@ -380,8 +517,9 @@ class _TailscaleStatusSection extends ConsumerWidget {
 
 class _TailscalePeerSliver extends StatelessWidget {
   final List<TailscalePeer> peers;
+  final Map<String, TailscalePingResult> latencies;
 
-  const _TailscalePeerSliver({required this.peers});
+  const _TailscalePeerSliver({required this.peers, required this.latencies});
 
   @override
   Widget build(BuildContext context) {
@@ -400,10 +538,17 @@ class _TailscalePeerSliver extends StatelessWidget {
         ),
         SliverPrismList(
           itemCount: peers.length,
-          itemBuilder: (context, index) => ItemPositionProvider(
-            position: ItemPosition.get(index, peers.length),
-            child: _TailscalePeerItem(peer: peers[index]),
-          ),
+          itemBuilder: (context, index) {
+            final peer = peers[index];
+            final address = _tailscalePeerAddress(peer);
+            return ItemPositionProvider(
+              position: ItemPosition.get(index, peers.length),
+              child: _TailscalePeerItem(
+                peer: peer,
+                latency: address.isEmpty ? null : latencies[address],
+              ),
+            );
+          },
         ),
       ],
     );
@@ -412,8 +557,9 @@ class _TailscalePeerSliver extends StatelessWidget {
 
 class _TailscalePeerItem extends StatelessWidget {
   final TailscalePeer peer;
+  final TailscalePingResult? latency;
 
-  const _TailscalePeerItem({required this.peer});
+  const _TailscalePeerItem({required this.peer, required this.latency});
 
   @override
   Widget build(BuildContext context) {
@@ -445,24 +591,178 @@ class _TailscalePeerItem extends StatelessWidget {
         style: TextStyle(color: colorScheme.onSurfaceVariant),
       );
     }
-    if (peer.direct) {
-      return Text(
-        appLocalizations.tailscaleDirect,
-        style: TextStyle(color: colorScheme.success),
-      );
-    }
-    final relay = peer.relay.trim();
-    if (relay.isEmpty) {
-      return Text(
+    final ping = latency;
+    if (peer.active) {
+      if (peer.direct) {
+        final directPing = ping?.direct == true ? ping : null;
+        return _tailscaleStatusText(
+          _tailscaleConnectionText(
+            mode: appLocalizations.tailscaleDirect,
+            latencyMs: directPing?.latencyMs,
+          ),
+          colorScheme.success,
+        );
+      }
+      if (_tailscalePeerHasRelay(peer)) {
+        final relayPing = ping != null && _tailscalePingHasRelay(ping)
+            ? ping
+            : null;
+        return _tailscaleStatusText(
+          _tailscaleConnectionText(
+            mode: appLocalizations.tailscaleRelay,
+            city: _tailscaleRelayCity(
+              appLocalizations,
+              relay: peer.relay,
+              relayName: peer.relayName,
+              peerRelay: peer.peerRelay,
+            ),
+            latencyMs: relayPing?.latencyMs,
+          ),
+          colorScheme.warning,
+        );
+      }
+      return _tailscaleStatusText(
         appLocalizations.tailscaleOnline,
-        style: TextStyle(color: colorScheme.onSurfaceVariant),
+        colorScheme.onSurfaceVariant,
       );
     }
-    return Text(
-      '${appLocalizations.tailscaleRelay} · $relay',
-      style: TextStyle(color: colorScheme.warning),
+    if (ping != null) {
+      if (ping.direct) {
+        return _tailscaleStatusText(
+          _tailscaleConnectionText(
+            mode: appLocalizations.tailscaleDirect,
+            latencyMs: ping.latencyMs,
+          ),
+          colorScheme.success,
+        );
+      }
+      if (_tailscalePingHasRelay(ping)) {
+        return _tailscaleStatusText(
+          _tailscaleConnectionText(
+            mode: appLocalizations.tailscaleRelay,
+            city: _tailscaleRelayCity(
+              appLocalizations,
+              relay: ping.relay,
+              relayName: ping.relayName,
+              peerRelay: ping.peerRelay,
+            ),
+            latencyMs: ping.latencyMs,
+          ),
+          colorScheme.warning,
+        );
+      }
+    }
+    return _tailscaleStatusText(
+      appLocalizations.tailscaleOnline,
+      colorScheme.onSurfaceVariant,
     );
   }
+}
+
+String _tailscalePeerAddress(TailscalePeer peer) {
+  if (peer.addresses.isEmpty) {
+    return '';
+  }
+  return peer.addresses.first.trim();
+}
+
+List<String> _tailscalePingTargets(TailscaleStatus status) {
+  final addresses = <String>[];
+  final seen = <String>{};
+  for (final peer in status.peers) {
+    if (!peer.online) {
+      continue;
+    }
+    final address = _tailscalePeerAddress(peer);
+    if (address.isEmpty || !seen.add(address)) {
+      continue;
+    }
+    addresses.add(address);
+  }
+  return addresses;
+}
+
+bool _tailscalePeerHasRelay(TailscalePeer peer) {
+  return peer.peerRelay.trim().isNotEmpty ||
+      peer.relay.trim().isNotEmpty ||
+      peer.relayName.trim().isNotEmpty;
+}
+
+bool _tailscalePingHasRelay(TailscalePingResult ping) {
+  return !ping.direct &&
+      (ping.peerRelay.trim().isNotEmpty ||
+          ping.relay.trim().isNotEmpty ||
+          ping.relayName.trim().isNotEmpty);
+}
+
+String _tailscaleConnectionText({
+  required String mode,
+  String city = '',
+  int? latencyMs,
+}) {
+  final parts = <String>[mode];
+  final trimmedCity = city.trim();
+  if (trimmedCity.isNotEmpty) {
+    parts.add(trimmedCity);
+  }
+  if (latencyMs != null) {
+    parts.add('$latencyMs ms');
+  }
+  return parts.join(' · ');
+}
+
+Widget _tailscaleStatusText(String text, Color color) {
+  return Text(text, style: TextStyle(color: color));
+}
+
+String _tailscaleRelayCity(
+  AppLocalizations appLocalizations, {
+  String relay = '',
+  String relayName = '',
+  String peerRelay = '',
+}) {
+  if (peerRelay.trim().isNotEmpty) {
+    return '';
+  }
+  final code = relay.trim().toLowerCase();
+  final localized = switch (code) {
+    'nyc' => appLocalizations.tailscaleDerpNyc,
+    'sfo' => appLocalizations.tailscaleDerpSfo,
+    'sin' => appLocalizations.tailscaleDerpSin,
+    'fra' => appLocalizations.tailscaleDerpFra,
+    'syd' => appLocalizations.tailscaleDerpSyd,
+    'bom' => appLocalizations.tailscaleDerpBom,
+    'tok' => appLocalizations.tailscaleDerpTok,
+    'lhr' => appLocalizations.tailscaleDerpLhr,
+    'dfw' => appLocalizations.tailscaleDerpDfw,
+    'sea' => appLocalizations.tailscaleDerpSea,
+    'sao' => appLocalizations.tailscaleDerpSao,
+    'ord' => appLocalizations.tailscaleDerpOrd,
+    'den' => appLocalizations.tailscaleDerpDen,
+    'ams' => appLocalizations.tailscaleDerpAms,
+    'jnb' => appLocalizations.tailscaleDerpJnb,
+    'mia' => appLocalizations.tailscaleDerpMia,
+    'lax' => appLocalizations.tailscaleDerpLax,
+    'par' => appLocalizations.tailscaleDerpPar,
+    'mad' => appLocalizations.tailscaleDerpMad,
+    'hkg' => appLocalizations.tailscaleDerpHkg,
+    'tor' => appLocalizations.tailscaleDerpTor,
+    'waw' => appLocalizations.tailscaleDerpWaw,
+    'dbi' => appLocalizations.tailscaleDerpDbi,
+    'nai' => appLocalizations.tailscaleDerpNai,
+    'nue' => appLocalizations.tailscaleDerpNue,
+    'iad' => appLocalizations.tailscaleDerpIad,
+    'hel' => appLocalizations.tailscaleDerpHel,
+    _ => '',
+  };
+  if (localized.isNotEmpty) {
+    return localized;
+  }
+  final name = relayName.trim();
+  if (name.isEmpty || name.toLowerCase() == code) {
+    return '';
+  }
+  return name;
 }
 
 String _tailscaleOsLabel(String os) {
@@ -748,9 +1048,9 @@ class _TailscaleInterfaceItem extends ConsumerWidget {
       leading: const GlyphIcon(AppGlyphs.wifi),
       title: Text(appLocalizations.interfaceName),
       subtitle: Text(
-        interfaceName.isEmpty
-            ? appLocalizations.tailscaleFollowGlobalInterface
-            : interfaceName,
+        interfaceName.trim().isEmpty
+            ? appLocalizations.tailscaleInterfaceNotSelected
+            : interfaceName.trim(),
       ),
       trailing: const GlyphIcon(AppGlyphs.chevronForward),
       onTap: () => _select(context, ref, interfaceName),
@@ -772,7 +1072,7 @@ class _TailscaleInterfaceItem extends ConsumerWidget {
     };
     String labelOf(String name) {
       if (name.isEmpty) {
-        return appLocalizations.tailscaleFollowGlobalInterface;
+        return appLocalizations.tailscaleInterfaceNotSelected;
       }
       final interface = byName[name];
       return interface == null ? name : networkInterfaceLabel(interface);
@@ -783,7 +1083,7 @@ class _TailscaleInterfaceItem extends ConsumerWidget {
       builder: (_) => SelectionSheet<String>(
         title: appLocalizations.interfaceName,
         sections: [
-          SelectionSection(items: ['', ...byName.keys]),
+          SelectionSection(items: [...byName.keys]),
         ],
         labelBuilder: labelOf,
         selectedOf: (_) => selected,

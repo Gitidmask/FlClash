@@ -227,6 +227,15 @@ abstract class CoreHandlerInterface {
     );
   }
 
+  Future<TailscalePingResult> pingTailscale(String name, String address) {
+    return _query(
+      CoreMethod.tailscalePing,
+      _model(TailscalePingResult.fromJson),
+      arguments: {'name': name, 'address': address},
+      timeout: const Duration(seconds: 3),
+    );
+  }
+
   Future<void> loginTailscale(String name) {
     return _command(CoreMethod.tailscaleLogin, arguments: {'name': name});
   }

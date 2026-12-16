@@ -40,6 +40,7 @@ const (
 	proxyValidateMethod   CoreMethod = "proxy.validate"
 	proxyConvertMethod    CoreMethod = "proxy.convert"
 	tailscaleStatusMethod CoreMethod = "tailscale.status"
+	tailscalePingMethod   CoreMethod = "tailscale.ping"
 	tailscaleLoginMethod  CoreMethod = "tailscale.login"
 	tailscaleLogoutMethod CoreMethod = "tailscale.logout"
 	shareLinkEncodeMethod CoreMethod = "shareLink.encode"
@@ -195,11 +196,28 @@ type NameParams struct {
 }
 
 type TailscalePeer struct {
-	Hostname string `json:"hostname"`
-	OS       string `json:"os"`
-	Online   bool   `json:"online"`
-	Direct   bool   `json:"direct"`
-	Relay    string `json:"relay"`
+	Hostname  string   `json:"hostname"`
+	OS        string   `json:"os"`
+	Online    bool     `json:"online"`
+	Active    bool     `json:"active"`
+	Direct    bool     `json:"direct"`
+	PeerRelay string   `json:"peer-relay"`
+	Relay     string   `json:"relay"`
+	RelayName string   `json:"relay-name"`
+	Addresses []string `json:"addresses"`
+}
+
+type TailscalePingParams struct {
+	Name    string `json:"name"`
+	Address string `json:"address"`
+}
+
+type TailscalePingResult struct {
+	LatencyMS int    `json:"latency-ms"`
+	Direct    bool   `json:"direct"`
+	PeerRelay string `json:"peer-relay"`
+	Relay     string `json:"relay"`
+	RelayName string `json:"relay-name"`
 }
 
 type TailscaleStatusResult struct {

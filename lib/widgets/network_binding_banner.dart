@@ -16,7 +16,13 @@ class NetworkBindingBanner extends ConsumerWidget {
     }
     final localizations = context.appLocalizations;
     final colorScheme = context.colorScheme;
-    final message = issue.selectionMissing
+    final tailscaleIssue =
+        issue.tailscaleSelectionMissing || issue.tailscaleDialerProxyConflict;
+    final message = issue.tailscaleSelectionMissing
+        ? localizations.tailscaleInterfaceRequired
+        : issue.tailscaleDialerProxyConflict
+        ? localizations.tailscaleDialerProxyNotAllowed
+        : issue.selectionMissing
         ? localizations.networkInterfaceNotSelected
         : localizations.networkInterfaceUnavailable(
             issue.unavailableNames.join(', '),
@@ -36,7 +42,9 @@ class NetworkBindingBanner extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    localizations.interfaceNameMode,
+                    tailscaleIssue
+                        ? localizations.tailscale
+                        : localizations.interfaceNameMode,
                     style: DefaultTextStyle.of(context).style.copyWith(
                       color: colorScheme.onErrorContainer,
                       fontWeight: FontWeight.w600,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/desktop/model.dart';
@@ -28,6 +30,9 @@ class _TailscaleCore extends CoreHandlerInterface {
     this.online = false,
     this.routes = const [],
     this.peers = const [],
+    this.interfaceName = 'WLAN',
+    this.pingResults = const {},
+    this.pingCompleters = const {},
   });
 
   final String backendState;
@@ -35,7 +40,11 @@ class _TailscaleCore extends CoreHandlerInterface {
   final bool online;
   final List<String> routes;
   final List<Map<String, Object?>> peers;
+  final String interfaceName;
+  final Map<String, Map<String, Object?>> pingResults;
+  final Map<String, Completer<Object?>> pingCompleters;
   final List<CoreMethod> calls = [];
+  final List<String> pingedAddresses = [];
 
   @override
   Future<CoreLifecycleResult> start() async => const CoreLifecycleResult(
@@ -66,7 +75,7 @@ class _TailscaleCore extends CoreHandlerInterface {
         'auth-url': authUrl,
         'hostname': 'flclash-test',
         'control-url': 'https://controlplane.tailscale.com',
-        'interface-name': 'WLAN',
+        'interface-name': interfaceName,
         'magic-dns-suffix': 'tailnet.ts.net',
         'addresses': <String>[],
         'health': <String>[],
@@ -75,8 +84,20 @@ class _TailscaleCore extends CoreHandlerInterface {
         'peers': peers,
       },
       CoreMethod.tailscaleLogin || CoreMethod.tailscaleLogout => null,
+      _ when method.name == 'tailscalePing' => _ping(arguments),
       _ => null,
     };
+  }
+
+  Object? _ping(Object? arguments) {
+    final values = Map<String, Object?>.from(arguments as Map? ?? const {});
+    final address = values['address'] as String? ?? '';
+    pingedAddresses.add(address);
+    final completer = pingCompleters[address];
+    if (completer != null) {
+      return completer.future;
+    }
+    return pingResults[address];
   }
 }
 
@@ -274,22 +295,34 @@ void main() {
           'hostname': 'idmask-pc',
           'os': 'linux',
           'online': true,
+          'active': true,
           'direct': true,
+          'peer-relay': '',
           'relay': '',
+          'relay-name': '',
+          'addresses': ['100.64.0.11'],
         },
         {
           'hostname': 'idmask-server',
           'os': 'windows',
           'online': true,
+          'active': true,
           'direct': false,
+          'peer-relay': '',
           'relay': 'hkg',
+          'relay-name': 'Hong Kong',
+          'addresses': ['100.64.0.12'],
         },
         {
           'hostname': 'matepad-air',
           'os': 'HarmonyOS',
           'online': false,
+          'active': false,
           'direct': false,
+          'peer-relay': '',
           'relay': '',
+          'relay-name': '',
+          'addresses': <String>[],
         },
       ],
     );
@@ -325,7 +358,8 @@ void main() {
     expect(find.text('Direct'), findsOneWidget);
     expect(find.text('idmask-server'), findsOneWidget);
     expect(find.text('Windows'), findsOneWidget);
-    expect(find.text('Relay · hkg'), findsOneWidget);
+    expect(find.text('Relay · Hong Kong'), findsOneWidget);
+    expect(find.textContaining('hkg'), findsNothing);
     expect(find.text('matepad-air'), findsOneWidget);
     expect(find.text('Offline'), findsOneWidget);
   });
@@ -366,5 +400,528 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(tailscaleSettingProvider).routes, ['10.64.173.0/24']);
+  });
+
+  testWidgets('status shows peer mode and latency without relay codes', (
+    tester,
+  ) async {
+    loadAppLocalizations(const Locale('zh'));
+    final core = _TailscaleCore(
+      backendState: 'Running',
+      authUrl: '',
+      online: true,
+      peers: const [
+        {
+          'hostname': 'active-direct',
+          'os': 'windows',
+          'online': true,
+          'active': true,
+          'direct': true,
+          'peer-relay': '',
+          'relay': '',
+          'relay-name': '',
+          'addresses': ['100.64.0.11'],
+        },
+        {
+          'hostname': 'active-relay',
+          'os': 'linux',
+          'online': true,
+          'active': true,
+          'direct': false,
+          'peer-relay': '',
+          'relay': 'lax',
+          'relay-name': 'Los Angeles',
+          'addresses': ['100.64.0.12'],
+        },
+        {
+          'hostname': 'active-peer-relay',
+          'os': 'linux',
+          'online': true,
+          'active': true,
+          'direct': false,
+          'peer-relay': '203.0.113.1:40000:vni:1',
+          'relay': '',
+          'relay-name': '',
+          'addresses': ['100.64.0.13'],
+        },
+        {
+          'hostname': 'inactive-ping',
+          'os': 'windows',
+          'online': true,
+          'active': false,
+          'direct': false,
+          'peer-relay': '',
+          'relay': 'sfo',
+          'relay-name': 'San Francisco',
+          'addresses': ['100.64.0.14'],
+        },
+        {
+          'hostname': 'inactive-online',
+          'os': 'ios',
+          'online': true,
+          'active': false,
+          'direct': false,
+          'peer-relay': '',
+          'relay': 'fra',
+          'relay-name': 'Frankfurt',
+          'addresses': ['100.64.0.15'],
+        },
+        {
+          'hostname': 'offline',
+          'os': 'android',
+          'online': false,
+          'active': false,
+          'direct': false,
+          'peer-relay': '',
+          'relay': '',
+          'relay-name': '',
+          'addresses': ['100.64.0.16'],
+        },
+      ],
+      pingResults: const {
+        '100.64.0.11': {
+          'latency-ms': 29,
+          'direct': true,
+          'peer-relay': '',
+          'relay': '',
+          'relay-name': '',
+        },
+        '100.64.0.12': {
+          'latency-ms': 1166,
+          'direct': false,
+          'peer-relay': '',
+          'relay': 'lax',
+          'relay-name': 'Los Angeles',
+        },
+        '100.64.0.13': {
+          'latency-ms': 45,
+          'direct': false,
+          'peer-relay': '203.0.113.1:40000:vni:1',
+          'relay': '',
+          'relay-name': '',
+        },
+        '100.64.0.14': {
+          'latency-ms': 29,
+          'direct': true,
+          'peer-relay': '',
+          'relay': '',
+          'relay-name': '',
+        },
+      },
+    );
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const TailscaleProps(enabled: true),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: TailscaleView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(core.pingedAddresses, [
+      '100.64.0.11',
+      '100.64.0.12',
+      '100.64.0.13',
+      '100.64.0.14',
+      '100.64.0.15',
+    ]);
+    expect(find.text('直连 · 29 ms'), findsNWidgets(2));
+    expect(find.text('中继 · 洛杉矶 · 1166 ms'), findsOneWidget);
+    expect(find.text('中继 · 45 ms'), findsOneWidget);
+    expect(find.text('在线'), findsOneWidget);
+    expect(find.text('离线'), findsOneWidget);
+    expect(find.textContaining('lax'), findsNothing);
+    expect(find.textContaining('sfo'), findsNothing);
+    expect(find.textContaining('fra'), findsNothing);
+    expect(find.textContaining('203.0.113.1'), findsNothing);
+
+    final direct = find.text('直连 · 29 ms').first;
+    final relay = find.text('中继 · 洛杉矶 · 1166 ms');
+    final onlineText = find.text('在线');
+    final offlineText = find.text('离线');
+    expect(
+      tester.widget<Text>(direct).style?.color,
+      tester.element(direct).colorScheme.success,
+    );
+    expect(
+      tester.widget<Text>(relay).style?.color,
+      tester.element(relay).colorScheme.warning,
+    );
+    expect(
+      tester.widget<Text>(onlineText).style?.color,
+      tester.element(onlineText).colorScheme.onSurfaceVariant,
+    );
+    expect(
+      tester.widget<Text>(offlineText).style?.color,
+      tester.element(offlineText).colorScheme.onSurfaceVariant,
+    );
+  });
+
+  testWidgets('status probes on entry and every thirty seconds', (
+    tester,
+  ) async {
+    loadAppLocalizations(const Locale('en'));
+    const address = '100.64.0.11';
+    final pingResults = <String, Map<String, Object?>>{
+      address: {
+        'latency-ms': 29,
+        'direct': true,
+        'peer-relay': '',
+        'relay': '',
+        'relay-name': '',
+      },
+    };
+    final core = _TailscaleCore(
+      backendState: 'Running',
+      authUrl: '',
+      online: true,
+      peers: const [
+        {
+          'hostname': 'idmask-pc',
+          'os': 'linux',
+          'online': true,
+          'active': true,
+          'direct': true,
+          'peer-relay': '',
+          'relay': '',
+          'relay-name': '',
+          'addresses': [address],
+        },
+      ],
+      pingResults: pingResults,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const TailscaleProps(enabled: true),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: TailscaleView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(core.pingedAddresses, [address]);
+    expect(find.text('Direct · 29 ms'), findsOneWidget);
+
+    for (var index = 0; index < 5; index++) {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+    }
+    expect(core.pingedAddresses, hasLength(1));
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(core.pingedAddresses, hasLength(2));
+
+    pingResults.remove(address);
+    for (var index = 0; index < 6; index++) {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+    }
+    expect(core.pingedAddresses, hasLength(3));
+    expect(find.text('Direct'), findsOneWidget);
+    expect(find.text('Direct · 29 ms'), findsNothing);
+  });
+
+  testWidgets('leaving status stops probes until it is shown again', (
+    tester,
+  ) async {
+    loadAppLocalizations(const Locale('en'));
+    const address = '100.64.0.11';
+    final core = _TailscaleCore(
+      backendState: 'Running',
+      authUrl: '',
+      online: true,
+      peers: const [
+        {
+          'hostname': 'idmask-pc',
+          'os': 'linux',
+          'online': true,
+          'active': true,
+          'direct': true,
+          'peer-relay': '',
+          'relay': '',
+          'relay-name': '',
+          'addresses': [address],
+        },
+      ],
+      pingResults: const {
+        address: {
+          'latency-ms': 29,
+          'direct': true,
+          'peer-relay': '',
+          'relay': '',
+          'relay-name': '',
+        },
+      },
+    );
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const TailscaleProps(enabled: true),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: TailscaleView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(core.pingedAddresses, [address]);
+
+    await tester.tap(find.text('Control').first);
+    await tester.pumpAndSettle();
+    for (var index = 0; index < 7; index++) {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+    }
+    expect(core.pingedAddresses, hasLength(1));
+
+    await tester.tap(find.text('Status').first);
+    await tester.pumpAndSettle();
+    expect(core.pingedAddresses, hasLength(2));
+  });
+
+  testWidgets('peer probes are limited to four concurrent requests', (
+    tester,
+  ) async {
+    loadAppLocalizations(const Locale('en'));
+    const addresses = [
+      '100.64.0.11',
+      '100.64.0.12',
+      '100.64.0.13',
+      '100.64.0.14',
+      '100.64.0.15',
+    ];
+    final completers = {
+      for (final address in addresses) address: Completer<Object?>(),
+    };
+    final core = _TailscaleCore(
+      backendState: 'Running',
+      authUrl: '',
+      online: true,
+      peers: [
+        for (final address in addresses)
+          {
+            'hostname': address,
+            'os': 'linux',
+            'online': true,
+            'active': true,
+            'direct': true,
+            'peer-relay': '',
+            'relay': '',
+            'relay-name': '',
+            'addresses': [address],
+          },
+      ],
+      pingCompleters: completers,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const TailscaleProps(enabled: true),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: TailscaleView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(core.pingedAddresses, addresses.take(4).toList());
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(core.pingedAddresses, addresses);
+
+    for (final address in addresses) {
+      final completer = completers[address]!;
+      if (!completer.isCompleted) {
+        completer.complete({
+          'latency-ms': 29,
+          'direct': true,
+          'peer-relay': '',
+          'relay': '',
+          'relay-name': '',
+        });
+      }
+    }
+    await tester.pump();
+  });
+
+  testWidgets('status does not fall back to the global interface', (
+    tester,
+  ) async {
+    loadAppLocalizations(const Locale('en'));
+    final previousLister = listNetworkInterfaces;
+    addTearDown(() => listNetworkInterfaces = previousLister);
+    listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+      testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+    ];
+    final core = _TailscaleCore(interfaceName: '');
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const TailscaleProps(enabled: true),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            interfaceNameMode: InterfaceNameMode.custom,
+            interfaceName: 'Ethernet',
+          ),
+        );
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: TailscaleView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No network interface selected'), findsOneWidget);
+    expect(find.text('Ethernet'), findsNothing);
+
+    await tester.tap(find.text('Control').first);
+    await tester.pumpAndSettle();
+    expect(find.text('No network interface selected'), findsOneWidget);
+
+    await tester.tap(find.text('Interface name'));
+    await tester.pumpAndSettle();
+    expect(find.text('WLAN (192.168.1.20)'), findsOneWidget);
+    expect(find.text('Follow global interface'), findsNothing);
+  });
+
+  testWidgets('unknown relay names fall back without showing codes', (
+    tester,
+  ) async {
+    loadAppLocalizations(const Locale('en'));
+    final core = _TailscaleCore(
+      backendState: 'Running',
+      authUrl: '',
+      online: true,
+      peers: const [
+        {
+          'hostname': 'custom-relay',
+          'os': 'linux',
+          'online': true,
+          'active': true,
+          'direct': false,
+          'peer-relay': '',
+          'relay': 'xyz',
+          'relay-name': 'Custom City',
+          'addresses': <String>[],
+        },
+        {
+          'hostname': 'unnamed-relay',
+          'os': 'linux',
+          'online': true,
+          'active': true,
+          'direct': false,
+          'peer-relay': '',
+          'relay': 'abc',
+          'relay-name': '',
+          'addresses': <String>[],
+        },
+      ],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const TailscaleProps(enabled: true),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: TailscaleView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Relay · Custom City'), findsOneWidget);
+    expect(find.text('Relay'), findsOneWidget);
+    expect(find.textContaining('xyz'), findsNothing);
+    expect(find.textContaining('abc'), findsNothing);
   });
 }

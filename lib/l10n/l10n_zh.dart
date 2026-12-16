@@ -4058,6 +4058,96 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailscaleOffline => '离线';
 
   @override
+  String get tailscaleInterfaceRequired => '请先在 Tailscale 中选择网卡后再开始';
+
+  @override
+  String get tailscaleDialerProxyNotAllowed => 'Tailscale 指定网卡后不能使用拨号代理';
+
+  @override
+  String get tailscaleInterfaceNotSelected => '未选择网卡';
+
+  @override
+  String get tailscaleDerpNyc => '纽约';
+
+  @override
+  String get tailscaleDerpSfo => '旧金山';
+
+  @override
+  String get tailscaleDerpSin => '新加坡';
+
+  @override
+  String get tailscaleDerpFra => '法兰克福';
+
+  @override
+  String get tailscaleDerpSyd => '悉尼';
+
+  @override
+  String get tailscaleDerpBom => '孟买';
+
+  @override
+  String get tailscaleDerpTok => '东京';
+
+  @override
+  String get tailscaleDerpLhr => '伦敦';
+
+  @override
+  String get tailscaleDerpDfw => '达拉斯';
+
+  @override
+  String get tailscaleDerpSea => '西雅图';
+
+  @override
+  String get tailscaleDerpSao => '圣保罗';
+
+  @override
+  String get tailscaleDerpOrd => '芝加哥';
+
+  @override
+  String get tailscaleDerpDen => '丹佛';
+
+  @override
+  String get tailscaleDerpAms => '阿姆斯特丹';
+
+  @override
+  String get tailscaleDerpJnb => '约翰内斯堡';
+
+  @override
+  String get tailscaleDerpMia => '迈阿密';
+
+  @override
+  String get tailscaleDerpLax => '洛杉矶';
+
+  @override
+  String get tailscaleDerpPar => '巴黎';
+
+  @override
+  String get tailscaleDerpMad => '马德里';
+
+  @override
+  String get tailscaleDerpHkg => '香港';
+
+  @override
+  String get tailscaleDerpTor => '多伦多';
+
+  @override
+  String get tailscaleDerpWaw => '华沙';
+
+  @override
+  String get tailscaleDerpDbi => '迪拜';
+
+  @override
+  String get tailscaleDerpNai => '内罗毕';
+
+  @override
+  String get tailscaleDerpNue => '纽伦堡';
+
+  @override
+  String get tailscaleDerpIad => '华盛顿';
+
+  @override
+  String get tailscaleDerpHel => '赫尔辛基';
+
+  @override
   String get tailscaleDevices => '设备';
 
   @override

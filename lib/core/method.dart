@@ -25,6 +25,7 @@ enum CoreMethod {
   proxyValidate('proxy.validate'),
   proxyConvert('proxy.convert'),
   tailscaleStatus('tailscale.status'),
+  tailscalePing('tailscale.ping'),
   tailscaleLogin('tailscale.login'),
   tailscaleLogout('tailscale.logout'),
   shareLinkEncode('shareLink.encode'),

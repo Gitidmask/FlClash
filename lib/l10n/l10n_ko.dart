@@ -4185,6 +4185,98 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tailscaleOffline => '오프라인';
 
   @override
+  String get tailscaleInterfaceRequired =>
+      '시작하기 전에 Tailscale 네트워크 인터페이스를 선택하세요';
+
+  @override
+  String get tailscaleDialerProxyNotAllowed =>
+      '네트워크 인터페이스를 선택한 Tailscale에서는 다이얼러 프록시를 사용할 수 없습니다';
+
+  @override
+  String get tailscaleInterfaceNotSelected => '선택한 네트워크 인터페이스가 없습니다';
+
+  @override
+  String get tailscaleDerpNyc => '뉴욕';
+
+  @override
+  String get tailscaleDerpSfo => '샌프란시스코';
+
+  @override
+  String get tailscaleDerpSin => '싱가포르';
+
+  @override
+  String get tailscaleDerpFra => '프랑크푸르트';
+
+  @override
+  String get tailscaleDerpSyd => '시드니';
+
+  @override
+  String get tailscaleDerpBom => '뭄바이';
+
+  @override
+  String get tailscaleDerpTok => '도쿄';
+
+  @override
+  String get tailscaleDerpLhr => '런던';
+
+  @override
+  String get tailscaleDerpDfw => '댈러스';
+
+  @override
+  String get tailscaleDerpSea => '시애틀';
+
+  @override
+  String get tailscaleDerpSao => '상파울루';
+
+  @override
+  String get tailscaleDerpOrd => '시카고';
+
+  @override
+  String get tailscaleDerpDen => '덴버';
+
+  @override
+  String get tailscaleDerpAms => '암스테르담';
+
+  @override
+  String get tailscaleDerpJnb => '요하네스버그';
+
+  @override
+  String get tailscaleDerpMia => '마이애미';
+
+  @override
+  String get tailscaleDerpLax => '로스앤젤레스';
+
+  @override
+  String get tailscaleDerpPar => '파리';
+
+  @override
+  String get tailscaleDerpMad => '마드리드';
+
+  @override
+  String get tailscaleDerpHkg => '홍콩';
+
+  @override
+  String get tailscaleDerpTor => '토론토';
+
+  @override
+  String get tailscaleDerpWaw => '바르샤바';
+
+  @override
+  String get tailscaleDerpDbi => '두바이';
+
+  @override
+  String get tailscaleDerpNai => '나이로비';
+
+  @override
+  String get tailscaleDerpNue => '뉘른베르크';
+
+  @override
+  String get tailscaleDerpIad => '워싱턴 D.C.';
+
+  @override
+  String get tailscaleDerpHel => '헬싱키';
+
+  @override
   String get tailscaleDevices => '기기';
 
   @override

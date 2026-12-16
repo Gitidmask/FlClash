@@ -2,15 +2,23 @@ class TailscalePeer {
   final String hostname;
   final String os;
   final bool online;
+  final bool active;
   final bool direct;
+  final String peerRelay;
   final String relay;
+  final String relayName;
+  final List<String> addresses;
 
   const TailscalePeer({
     this.hostname = '',
     this.os = '',
     this.online = false,
+    this.active = false,
     this.direct = false,
+    this.peerRelay = '',
     this.relay = '',
+    this.relayName = '',
+    this.addresses = const [],
   });
 
   factory TailscalePeer.fromJson(Map<String, Object?> json) {
@@ -18,8 +26,41 @@ class TailscalePeer {
       hostname: json['hostname'] as String? ?? '',
       os: json['os'] as String? ?? '',
       online: json['online'] as bool? ?? false,
+      active: json['active'] as bool? ?? false,
       direct: json['direct'] as bool? ?? false,
+      peerRelay: json['peer-relay'] as String? ?? '',
       relay: json['relay'] as String? ?? '',
+      relayName: json['relay-name'] as String? ?? '',
+      addresses: [
+        for (final address in json['addresses'] as List? ?? const [])
+          address.toString(),
+      ],
+    );
+  }
+}
+
+class TailscalePingResult {
+  final int latencyMs;
+  final bool direct;
+  final String peerRelay;
+  final String relay;
+  final String relayName;
+
+  const TailscalePingResult({
+    this.latencyMs = 0,
+    this.direct = false,
+    this.peerRelay = '',
+    this.relay = '',
+    this.relayName = '',
+  });
+
+  factory TailscalePingResult.fromJson(Map<String, Object?> json) {
+    return TailscalePingResult(
+      latencyMs: (json['latency-ms'] as num?)?.toInt() ?? 0,
+      direct: json['direct'] as bool? ?? false,
+      peerRelay: json['peer-relay'] as String? ?? '',
+      relay: json['relay'] as String? ?? '',
+      relayName: json['relay-name'] as String? ?? '',
     );
   }
 }

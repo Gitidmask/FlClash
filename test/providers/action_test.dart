@@ -422,6 +422,86 @@ void main() {
     }, skip: !Platform.isWindows ? 'Windows-only interface binding' : false);
 
     test(
+      'startCore requires a Tailscale interface even with a global selection',
+      () async {
+        final previousLister = listNetworkInterfaces;
+        addTearDown(() => listNetworkInterfaces = previousLister);
+        listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+          testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+        ];
+        final container = ProviderContainer(
+          overrides: [
+            coreActionProvider.overrideWith(_TestCoreAction.new),
+            tailscaleSettingProvider.overrideWithBuild(
+              (_, _) => const TailscaleProps(enabled: true),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                interfaceNameMode: InterfaceNameMode.custom,
+                interfaceName: 'Ethernet',
+              ),
+            );
+        final coreAction =
+            container.read(coreActionProvider.notifier) as _TestCoreAction;
+
+        await coreAction.startCore();
+
+        expect(coreAction.startLifecycleCount, 0);
+        expect(container.read(coreStatusProvider), CoreStatus.disconnected);
+        expect(
+          container
+              .read(networkBindingFailureProvider)
+              ?.tailscaleSelectionMissing,
+          isTrue,
+        );
+      },
+      skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
+    );
+
+    test(
+      'startCore rejects a Tailscale dialer proxy with a selected interface',
+      () async {
+        final previousLister = listNetworkInterfaces;
+        addTearDown(() => listNetworkInterfaces = previousLister);
+        listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+          testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+        ];
+        final container = ProviderContainer(
+          overrides: [
+            coreActionProvider.overrideWith(_TestCoreAction.new),
+            tailscaleSettingProvider.overrideWithBuild(
+              (_, _) => const TailscaleProps(
+                enabled: true,
+                interfaceName: 'WLAN',
+                dialerProxy: 'Proxy',
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final coreAction =
+            container.read(coreActionProvider.notifier) as _TestCoreAction;
+
+        await coreAction.startCore();
+
+        expect(coreAction.startLifecycleCount, 0);
+        expect(container.read(coreStatusProvider), CoreStatus.disconnected);
+        expect(
+          container
+              .read(networkBindingFailureProvider)
+              ?.tailscaleDialerProxyConflict,
+          isTrue,
+        );
+      },
+      skip: !Platform.isWindows ? 'Windows-only interface binding' : false,
+    );
+
+    test(
       'startCore exposes a persistent issue for an unavailable interface',
       () async {
         final previousLister = listNetworkInterfaces;

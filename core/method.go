@@ -205,6 +205,7 @@ var methodHandlers = map[CoreMethod]methodHandler{
 	proxyValidateMethod:   withArguments(handleValidateProxies),
 	proxyConvertMethod:    withFallible(handleConvertProxies),
 	tailscaleStatusMethod: withFallible(handleTailscaleStatus),
+	tailscalePingMethod:   withFallible(handleTailscalePing),
 	tailscaleLoginMethod:  command(handleTailscaleLogin),
 	tailscaleLogoutMethod: command(handleTailscaleLogout),
 	shareLinkEncodeMethod: withArguments(handleEncodeShareLinks),

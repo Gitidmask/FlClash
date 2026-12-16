@@ -5,25 +5,51 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class NetworkBindingCheck {
   final bool selectionMissing;
+  final bool tailscaleSelectionMissing;
+  final bool tailscaleDialerProxyConflict;
   final List<String> unavailableNames;
 
   const NetworkBindingCheck({
     this.selectionMissing = false,
+    this.tailscaleSelectionMissing = false,
+    this.tailscaleDialerProxyConflict = false,
     this.unavailableNames = const [],
   });
 
-  bool get isHealthy => !selectionMissing && unavailableNames.isEmpty;
+  bool get isHealthy =>
+      !selectionMissing &&
+      !tailscaleSelectionMissing &&
+      !tailscaleDialerProxyConflict &&
+      unavailableNames.isEmpty;
 }
 
 class NetworkBindingIssue {
   final bool selectionMissing;
+  final bool tailscaleSelectionMissing;
+  final bool tailscaleDialerProxyConflict;
   final List<String> unavailableNames;
 
   const NetworkBindingIssue.unavailable(this.unavailableNames)
-    : selectionMissing = false;
+    : selectionMissing = false,
+      tailscaleSelectionMissing = false,
+      tailscaleDialerProxyConflict = false;
 
   const NetworkBindingIssue.notSelected()
     : selectionMissing = true,
+      tailscaleSelectionMissing = false,
+      tailscaleDialerProxyConflict = false,
+      unavailableNames = const [];
+
+  const NetworkBindingIssue.tailscaleNotSelected()
+    : selectionMissing = false,
+      tailscaleSelectionMissing = true,
+      tailscaleDialerProxyConflict = false,
+      unavailableNames = const [];
+
+  const NetworkBindingIssue.tailscaleDialerProxy()
+    : selectionMissing = false,
+      tailscaleSelectionMissing = false,
+      tailscaleDialerProxyConflict = true,
       unavailableNames = const [];
 }
 
@@ -51,6 +77,15 @@ Future<NetworkBindingCheck> checkNetworkBinding({
   required PatchClashConfig config,
   required TailscaleProps tailscale,
 }) async {
+  if (tailscale.enabled) {
+    final interfaceName = tailscale.interfaceName.trim();
+    if (interfaceName.isEmpty) {
+      return const NetworkBindingCheck(tailscaleSelectionMissing: true);
+    }
+    if (tailscale.dialerProxy.trim().isNotEmpty) {
+      return const NetworkBindingCheck(tailscaleDialerProxyConflict: true);
+    }
+  }
   if (config.interfaceNameMode == InterfaceNameMode.custom &&
       config.interfaceName.trim().isEmpty) {
     return const NetworkBindingCheck(selectionMissing: true);

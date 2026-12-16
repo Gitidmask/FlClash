@@ -15,6 +15,12 @@ String? _networkBindingMessage(NetworkBindingCheck check) {
   if (check.isHealthy) {
     return null;
   }
+  if (check.tailscaleSelectionMissing) {
+    return currentAppLocalizations.tailscaleInterfaceRequired;
+  }
+  if (check.tailscaleDialerProxyConflict) {
+    return currentAppLocalizations.tailscaleDialerProxyNotAllowed;
+  }
   if (check.selectionMissing) {
     return currentAppLocalizations.networkInterfaceNotSelected;
   }
@@ -208,23 +214,38 @@ class CoreAction extends _$CoreAction {
         config: config,
         tailscale: tailscale,
       );
+      final tailscaleInterface = tailscale.interfaceName.trim();
+      final tailscaleSelectionMissing =
+          tailscale.enabled && tailscaleInterface.isEmpty;
+      final tailscaleDialerProxyConflict =
+          tailscale.enabled &&
+          tailscaleInterface.isNotEmpty &&
+          tailscale.dialerProxy.trim().isNotEmpty;
       return NetworkBindingCheck(
+        tailscaleSelectionMissing: tailscaleSelectionMissing,
+        tailscaleDialerProxyConflict: tailscaleDialerProxyConflict,
         selectionMissing:
+            !tailscaleSelectionMissing &&
+            !tailscaleDialerProxyConflict &&
             config.interfaceNameMode == InterfaceNameMode.custom &&
             config.interfaceName.trim().isEmpty,
-        unavailableNames: requiredNames,
+        unavailableNames:
+            tailscaleSelectionMissing || tailscaleDialerProxyConflict
+            ? const []
+            : requiredNames,
       );
     }
   }
 
   void _showBindingIssue(NetworkBindingCheck check) {
-    ref
-        .read(networkBindingFailureProvider.notifier)
-        .show(
-          check.selectionMissing
-              ? const NetworkBindingIssue.notSelected()
-              : NetworkBindingIssue.unavailable(check.unavailableNames),
-        );
+    final issue = check.tailscaleSelectionMissing
+        ? const NetworkBindingIssue.tailscaleNotSelected()
+        : check.tailscaleDialerProxyConflict
+        ? const NetworkBindingIssue.tailscaleDialerProxy()
+        : check.selectionMissing
+        ? const NetworkBindingIssue.notSelected()
+        : NetworkBindingIssue.unavailable(check.unavailableNames);
+    ref.read(networkBindingFailureProvider.notifier).show(issue);
   }
 
   void _showBindingBanner(NetworkBindingCheck check) {

@@ -4108,6 +4108,98 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailscaleOffline => 'オフライン';
 
   @override
+  String get tailscaleInterfaceRequired =>
+      '開始する前に Tailscale のネットワークインターフェースを選択してください';
+
+  @override
+  String get tailscaleDialerProxyNotAllowed =>
+      'ネットワークインターフェースを指定した Tailscale ではダイヤラープロキシを使用できません';
+
+  @override
+  String get tailscaleInterfaceNotSelected => 'ネットワークインターフェースが選択されていません';
+
+  @override
+  String get tailscaleDerpNyc => 'ニューヨーク';
+
+  @override
+  String get tailscaleDerpSfo => 'サンフランシスコ';
+
+  @override
+  String get tailscaleDerpSin => 'シンガポール';
+
+  @override
+  String get tailscaleDerpFra => 'フランクフルト';
+
+  @override
+  String get tailscaleDerpSyd => 'シドニー';
+
+  @override
+  String get tailscaleDerpBom => 'ムンバイ';
+
+  @override
+  String get tailscaleDerpTok => '東京';
+
+  @override
+  String get tailscaleDerpLhr => 'ロンドン';
+
+  @override
+  String get tailscaleDerpDfw => 'ダラス';
+
+  @override
+  String get tailscaleDerpSea => 'シアトル';
+
+  @override
+  String get tailscaleDerpSao => 'サンパウロ';
+
+  @override
+  String get tailscaleDerpOrd => 'シカゴ';
+
+  @override
+  String get tailscaleDerpDen => 'デンバー';
+
+  @override
+  String get tailscaleDerpAms => 'アムステルダム';
+
+  @override
+  String get tailscaleDerpJnb => 'ヨハネスブルグ';
+
+  @override
+  String get tailscaleDerpMia => 'マイアミ';
+
+  @override
+  String get tailscaleDerpLax => 'ロサンゼルス';
+
+  @override
+  String get tailscaleDerpPar => 'パリ';
+
+  @override
+  String get tailscaleDerpMad => 'マドリード';
+
+  @override
+  String get tailscaleDerpHkg => '香港';
+
+  @override
+  String get tailscaleDerpTor => 'トロント';
+
+  @override
+  String get tailscaleDerpWaw => 'ワルシャワ';
+
+  @override
+  String get tailscaleDerpDbi => 'ドバイ';
+
+  @override
+  String get tailscaleDerpNai => 'ナイロビ';
+
+  @override
+  String get tailscaleDerpNue => 'ニュルンベルク';
+
+  @override
+  String get tailscaleDerpIad => 'ワシントンD.C.';
+
+  @override
+  String get tailscaleDerpHel => 'ヘルシンキ';
+
+  @override
   String get tailscaleDevices => 'デバイス';
 
   @override

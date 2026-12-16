@@ -4362,6 +4362,99 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tailscaleOffline => 'Hors ligne';
 
   @override
+  String get tailscaleInterfaceRequired =>
+      'Sélectionnez une interface réseau pour Tailscale avant de démarrer';
+
+  @override
+  String get tailscaleDialerProxyNotAllowed =>
+      'Tailscale ne peut pas utiliser de proxy de numérotation lorsqu’une interface réseau est sélectionnée';
+
+  @override
+  String get tailscaleInterfaceNotSelected =>
+      'Aucune interface réseau sélectionnée';
+
+  @override
+  String get tailscaleDerpNyc => 'New York';
+
+  @override
+  String get tailscaleDerpSfo => 'San Francisco';
+
+  @override
+  String get tailscaleDerpSin => 'Singapour';
+
+  @override
+  String get tailscaleDerpFra => 'Francfort';
+
+  @override
+  String get tailscaleDerpSyd => 'Sydney';
+
+  @override
+  String get tailscaleDerpBom => 'Bombay';
+
+  @override
+  String get tailscaleDerpTok => 'Tokyo';
+
+  @override
+  String get tailscaleDerpLhr => 'Londres';
+
+  @override
+  String get tailscaleDerpDfw => 'Dallas';
+
+  @override
+  String get tailscaleDerpSea => 'Seattle';
+
+  @override
+  String get tailscaleDerpSao => 'São Paulo';
+
+  @override
+  String get tailscaleDerpOrd => 'Chicago';
+
+  @override
+  String get tailscaleDerpDen => 'Denver';
+
+  @override
+  String get tailscaleDerpAms => 'Amsterdam';
+
+  @override
+  String get tailscaleDerpJnb => 'Johannesburg';
+
+  @override
+  String get tailscaleDerpMia => 'Miami';
+
+  @override
+  String get tailscaleDerpLax => 'Los Angeles';
+
+  @override
+  String get tailscaleDerpPar => 'Paris';
+
+  @override
+  String get tailscaleDerpMad => 'Madrid';
+
+  @override
+  String get tailscaleDerpHkg => 'Hong Kong';
+
+  @override
+  String get tailscaleDerpTor => 'Toronto';
+
+  @override
+  String get tailscaleDerpWaw => 'Varsovie';
+
+  @override
+  String get tailscaleDerpDbi => 'Dubaï';
+
+  @override
+  String get tailscaleDerpNai => 'Nairobi';
+
+  @override
+  String get tailscaleDerpNue => 'Nuremberg';
+
+  @override
+  String get tailscaleDerpIad => 'Washington';
+
+  @override
+  String get tailscaleDerpHel => 'Helsinki';
+
+  @override
   String get tailscaleDevices => 'Appareils';
 
   @override
