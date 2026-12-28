@@ -121,6 +121,7 @@ jobs:
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -notmatch '^v') {
             Remove-Item Env:GITHUB_REF_TYPE
+            "GITHUB_REF_TYPE=nightly" | Add-Content -Path $env:GITHUB_ENV
           }
 
       - name: Build Windows amd64 portable zip
