@@ -5,6 +5,9 @@ class CoreAction extends _$CoreAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   ({String? uplink})? _lastNetwork;
+  bool _bindingOperationInProgress = false;
+  bool _bindingRecoveryRequested = false;
+  bool _bindingFailureApplied = false;
 
   @override
   void build() {}
@@ -37,6 +40,12 @@ class CoreAction extends _$CoreAction {
   Future<void> startCore() async {
     ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
     try {
+      final bindingCheck = await _checkNetworkBinding();
+      if (!bindingCheck.isHealthy) {
+        ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+        await _stopForBindingFailure(bindingCheck);
+        return;
+      }
       final result = await startLifecycle();
       await _applyLifecycleResult(result);
     } catch (error) {
@@ -94,6 +103,9 @@ class CoreAction extends _$CoreAction {
   /// Only another default uplink strands the open connections. Any other
   /// change, losing the uplink included, leaves them to the Core's soft path.
   Future<void> reportNetworkChange(String? uplink) async {
+    if (system.isWindows && !await enforceNetworkBinding()) {
+      return;
+    }
     final last = _lastNetwork;
     _lastNetwork = (uplink: uplink);
     if (ref.read(coreStatusProvider) != CoreStatus.connected) {
@@ -110,6 +122,153 @@ class CoreAction extends _$CoreAction {
         logLevel: coreFailureLogLevel(error),
       );
     }
+  }
+
+  Future<bool> checkNetworkBindingGuard({bool shouldRun = false}) async {
+    if (!system.isWindows) {
+      return true;
+    }
+    final check = await _checkNetworkBinding();
+    if (check.isHealthy) {
+      return true;
+    }
+    if (shouldRun) {
+      _bindingRecoveryRequested = true;
+    }
+    await _stopForBindingFailure(check);
+    return false;
+  }
+
+  Future<bool> enforceNetworkBinding() async {
+    if (!system.isWindows) {
+      return true;
+    }
+    final status = ref.read(coreStatusProvider);
+    final hasIssue = ref.read(networkBindingFailureProvider) != null;
+    if (status == CoreStatus.disconnected && !hasIssue) {
+      return true;
+    }
+    if (_bindingOperationInProgress) {
+      return !hasIssue;
+    }
+    _bindingOperationInProgress = true;
+    try {
+      final check = await _checkNetworkBinding();
+      if (check.isHealthy) {
+        if (hasIssue) {
+          await _resumeAfterBindingFailure();
+        }
+        return true;
+      }
+      await _stopForBindingFailure(check);
+      return false;
+    } finally {
+      _bindingOperationInProgress = false;
+    }
+  }
+
+  Future<NetworkBindingCheck> _checkNetworkBinding() async {
+    if (!system.isWindows) {
+      return const NetworkBindingCheck();
+    }
+    final config = ref.read(patchClashConfigProvider);
+    try {
+      return await checkNetworkBinding(config: config);
+    } catch (error) {
+      commonPrint.log(
+        'network binding check failed: $error',
+        logLevel: LogLevel.error,
+      );
+      final requiredNames = requiredNetworkInterfaceNames(config: config);
+      final selectionMissing =
+          config.interfaceNameMode == InterfaceNameMode.custom &&
+          config.interfaceName.trim().isEmpty;
+      return NetworkBindingCheck(
+        selectionMissing: selectionMissing,
+        unavailableNames: selectionMissing ? const [] : requiredNames,
+      );
+    }
+  }
+
+  void _rememberBindingRecoveryIntent() {
+    if (_bindingRecoveryRequested) {
+      return;
+    }
+    _bindingRecoveryRequested =
+        ref.read(isStartProvider) ||
+        ref.read(appSettingProvider).autoRun ||
+        ref.read(setupActionProvider.notifier).wantsRunning;
+  }
+
+  Future<void> _stopForBindingFailure(NetworkBindingCheck check) async {
+    _showBindingIssue(check);
+    _rememberBindingRecoveryIntent();
+    if (_bindingFailureApplied) {
+      return;
+    }
+    _bindingFailureApplied = true;
+    _showBindingBanner(check);
+    final wasRunning =
+        ref.read(coreStatusProvider) == CoreStatus.connected &&
+        ref.read(isStartProvider);
+    if (!wasRunning) {
+      return;
+    }
+    try {
+      await ref.read(setupActionProvider.notifier).setRunning(false);
+    } catch (error) {
+      commonPrint.log(
+        'stop listener after network binding failure: $error',
+        logLevel: LogLevel.error,
+      );
+    }
+  }
+
+  Future<void> _resumeAfterBindingFailure() async {
+    final shouldRun = _bindingRecoveryRequested;
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      await startCore();
+    }
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return;
+    }
+    final setup = ref.read(setupActionProvider.notifier);
+    try {
+      if (shouldRun) {
+        if (!await setup.setRunning(true, initialize: true)) {
+          return;
+        }
+      } else if (!await setup.inputsApplied()) {
+        if (!await setup.applyProfile(force: true)) {
+          return;
+        }
+      }
+    } catch (error) {
+      commonPrint.log(
+        'resume after network binding failure: $error',
+        logLevel: LogLevel.error,
+      );
+      return;
+    }
+    ref.read(networkBindingFailureProvider.notifier).clear();
+    _bindingRecoveryRequested = false;
+    _bindingFailureApplied = false;
+  }
+
+  void _showBindingIssue(NetworkBindingCheck check) {
+    final issue = check.selectionMissing
+        ? const NetworkBindingIssue.notSelected()
+        : NetworkBindingIssue.unavailable(check.unavailableNames);
+    ref.read(networkBindingFailureProvider.notifier).show(issue);
+  }
+
+  void _showBindingBanner(NetworkBindingCheck check) {
+    final message = check.selectionMissing
+        ? currentAppLocalizations.networkInterfaceNotSelected
+        : currentAppLocalizations.networkInterfaceUnavailable(
+            check.unavailableNames.join(', '),
+          );
+    dialogs.showBanner(message, level: BannerLevel.error);
   }
 
   Future<void> crash() async {

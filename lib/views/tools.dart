@@ -88,6 +88,13 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
   }
 
+  Widget _getNetworkList() {
+    return generateSection(
+      title: context.appLocalizations.network,
+      items: const [_OutboundInterfaceItem()],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final developerMode = ref.watch(
@@ -102,6 +109,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       _getCoreList(),
       const MitmSection(),
       _getSettingList(),
+      if (system.isWindows) _getNetworkList(),
       _getOtherList(developerMode),
     ];
     return Scaffold(
@@ -228,6 +236,34 @@ class _NetworkItem extends StatelessWidget {
       leading: const GlyphIcon(AppGlyphs.key),
       title: Text(title),
       widget: BaseScaffold(title: title, body: const NetworkListView()),
+    );
+  }
+}
+
+class _OutboundInterfaceItem extends ConsumerWidget {
+  const _OutboundInterfaceItem();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final config = ref.watch(patchClashConfigProvider);
+    final appLocalizations = context.appLocalizations;
+    final subtitle = switch (config.interfaceNameMode) {
+      InterfaceNameMode.clear => appLocalizations.interfaceNameModeClear,
+      InterfaceNameMode.follow => appLocalizations.interfaceNameModeFollow,
+      InterfaceNameMode.custom when config.interfaceName.trim().isEmpty =>
+        appLocalizations.networkInterfaceNotSelected,
+      InterfaceNameMode.custom =>
+        '${appLocalizations.interfaceNameModeCustom} · '
+            '${config.interfaceName.trim()}',
+    };
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.shuffle),
+      title: Text(appLocalizations.interfaceNameMode),
+      subtitle: Text(subtitle),
+      widget: BaseScaffold(
+        title: appLocalizations.interfaceNameMode,
+        body: const OutboundInterfaceView(),
+      ),
     );
   }
 }

@@ -195,8 +195,22 @@ One platform surface is deliberately left as a documented exception rather than 
 
 The same task also writes `interface-name` per `PatchClashConfig.interfaceNameMode`: `clear` (default) forces it empty so a
 subscription's value cannot survive into the generated profile, `follow` leaves whatever the profile YAML already has, and
-`custom` writes the user's `interfaceName`. The Core ignores `interface-name` on Android, so `NetworkListView` in `lib/views/config/network.dart`
-shows the mode picker and text field only on desktop.
+`custom` writes the user's `interfaceName`. The Core ignores `interface-name` on Android, so desktop macOS and Linux show
+the mode picker and text field in `NetworkListView` in `lib/views/config/network.dart`. Windows moves those rows to a
+dedicated Outbound interface page under Tools -> Network. Its picker lists adapters with usable addresses from
+`getNetworkInterfaces()`, marks a selected adapter that is missing unavailable, and offers manual entry and a rescan.
+
+Windows enforces an explicitly selected custom interface fail-closed. Core startup and restart, listener start, profile
+application, and config patching all check the selected adapter first. While the Core is not disconnected or a binding
+failure is active, `CoreManager` repeats the check every two seconds. When the selected adapter disappears, the app stops
+listeners, TUN, and system proxy through `SetupAction.setRunning(false)` while leaving the Core process alive, keeps the
+failure in `networkBindingFailureProvider` for the banner in `HomeShell`, and records whether the user wanted it running.
+When the adapter returns, `CoreAction` starts the Core if needed and restores the run, or reapplies the profile when no run
+was wanted. A profile's own `follow` value remains the Core's responsibility.
+
+Concord keeps the same check in the data path: `sock_opts` copies `general.interface_name` into `SockOpts.interface`,
+`resolve_interface` fails when that adapter is absent instead of falling back, and Windows binds sockets with
+`IP_UNICAST_IF`/`IPV6_UNICAST_IF`. Node-level `interface-name` overrides are not covered by the app-level guard.
 
 ### Network Settings
 

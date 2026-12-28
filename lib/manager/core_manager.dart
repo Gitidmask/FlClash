@@ -12,6 +12,7 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/providers/network_binding.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,8 +39,11 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
   var _shownSince = 0;
   bool _usageOn = false;
   Timer? _usageTimer;
+  Timer? _networkBindingTimer;
+  bool _networkBindingCheckInFlight = false;
 
   static const _usageInterval = Duration(minutes: 1);
+  static const _networkBindingInterval = Duration(seconds: 2);
 
   static const _pausedAway = ['connections', 'counters', 'dns', 'logs'];
 
@@ -125,6 +129,9 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
         }
       },
     );
+    ref.listenManual(networkBindingFailureProvider, (_, _) {
+      _syncNetworkBindingMonitor();
+    });
     ref.listenManual(coreStatusProvider, (prev, next) {
       if (next == CoreStatus.connected && prev != CoreStatus.connected) {
         _openFeeds();
@@ -140,6 +147,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
         ref.read(requestsProvider.notifier).closeAll();
       }
       _syncUsage();
+      _syncNetworkBindingMonitor();
     }, fireImmediately: true);
   }
 
@@ -166,6 +174,39 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
 
   void _collectUsage() {
     unawaited(ref.read(usageActionProvider.notifier).collect());
+  }
+
+  void _syncNetworkBindingMonitor() {
+    final active =
+        system.isWindows &&
+        (ref.read(coreStatusProvider) != CoreStatus.disconnected ||
+            ref.read(networkBindingFailureProvider) != null);
+    if (!active) {
+      _networkBindingTimer?.cancel();
+      _networkBindingTimer = null;
+      return;
+    }
+    _networkBindingTimer ??= Timer.periodic(
+      _networkBindingInterval,
+      (_) => unawaited(_checkNetworkBinding()),
+    );
+  }
+
+  Future<void> _checkNetworkBinding() async {
+    if (!mounted || _networkBindingCheckInFlight) {
+      return;
+    }
+    _networkBindingCheckInFlight = true;
+    try {
+      await ref.read(coreActionProvider.notifier).enforceNetworkBinding();
+    } catch (error) {
+      commonPrint.log(
+        'network binding monitor: $error',
+        logLevel: LogLevel.error,
+      );
+    } finally {
+      _networkBindingCheckInFlight = false;
+    }
   }
 
   void _feed<T>(String name, Stream<T> stream, void Function(T value) onData) {
@@ -278,6 +319,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     unawaited(_crashes?.cancel());
     _closeFeeds();
     _usageTimer?.cancel();
+    _networkBindingTimer?.cancel();
     debouncer.cancel(FunctionTag.configWarnings);
     super.dispose();
   }

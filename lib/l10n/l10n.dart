@@ -3081,6 +3081,30 @@ abstract class AppLocalizations {
   /// **'Interface name'**
   String get interfaceName;
 
+  /// No description provided for @networkInterfaceNotSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a network interface'**
+  String get networkInterfaceNotSelected;
+
+  /// No description provided for @networkInterfaceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Network interface is unavailable: {name}'**
+  String networkInterfaceUnavailable(String name);
+
+  /// No description provided for @networkInterfaceManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter name manually'**
+  String get networkInterfaceManual;
+
+  /// No description provided for @networkInterfaceRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan interfaces'**
+  String get networkInterfaceRefresh;
+
   /// No description provided for @copyEnvVar.
   ///
   /// In en, this message translates to:

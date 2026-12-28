@@ -83,12 +83,14 @@ class SetupConfigApplier {
     required bool Function(DesktopCoreSession? session) admitsTun,
     required BuildProfileFn buildProfile,
     required Profile? Function() recoverMissing,
+    required Future<bool> Function() checkBinding,
   }) : _readRef = ref,
        _core = core,
        _admit = admit,
        _admitsTun = admitsTun,
        _buildProfile = buildProfile,
-       _recoverMissing = recoverMissing;
+       _recoverMissing = recoverMissing,
+       _checkBinding = checkBinding;
 
   final Ref Function() _readRef;
   final CoreController Function() _core;
@@ -96,11 +98,17 @@ class SetupConfigApplier {
   final bool Function(DesktopCoreSession? session) _admitsTun;
   final BuildProfileFn _buildProfile;
   final Profile? Function() _recoverMissing;
+  final Future<bool> Function() _checkBinding;
 
   var lastPushDuration = Duration.zero;
   DesktopCoreSession? _pushedTo;
 
   Ref get _ref => _readRef();
+
+  bool get _needsBindingGuard =>
+      system.isWindows &&
+      _ref.read(patchClashConfigProvider).interfaceNameMode ==
+          InterfaceNameMode.custom;
 
   /// What [session] is to run; a write of it goes to that session only.
   PatchClashConfig effectivePatchConfig(
@@ -378,6 +386,9 @@ class SetupConfigApplier {
     required FutureOr Function() onUnchanged,
     CoreRestart? restart,
   }) async {
+    if (_needsBindingGuard && !await _checkBinding()) {
+      return SetupResult.failed;
+    }
     final profile = await _refreshCurrentProfile();
     commonPrint.log('setup ===> ${profile?.realLabel}');
     final DesktopCoreSession? session;
@@ -468,9 +479,7 @@ class SetupConfigApplier {
       silence: true,
       tag: !silence ? LoadingTag.proxies : null,
     );
-    if (prepareFailure != null) {
-      Error.throwWithStackTrace(prepareFailure!.$1, prepareFailure!.$2);
-    }
+    _rethrowFailure(prepareFailure);
     if (unchanged != null) {
       recordConfig(unchanged!);
       await loadConfigWarnings();
@@ -479,12 +488,16 @@ class SetupConfigApplier {
       return SetupResult.applied;
     }
     lastPushDuration = pushWatch.elapsed;
-    if (handoffFailure != null) {
-      Error.throwWithStackTrace(handoffFailure!.$1, handoffFailure!.$2);
-    }
+    _rethrowFailure(handoffFailure);
     if (setupFailed || profileFailed) {
       return SetupResult.failed;
     }
     return SetupResult.applied;
+  }
+
+  void _rethrowFailure((Object, StackTrace)? failure) {
+    if (failure != null) {
+      Error.throwWithStackTrace(failure.$1, failure.$2);
+    }
   }
 }

@@ -1550,6 +1550,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get interfaceName => '网卡名称';
 
   @override
+  String get networkInterfaceNotSelected => '请选择网卡';
+
+  @override
+  String networkInterfaceUnavailable(String name) {
+    return '当前未检测到网卡：$name';
+  }
+
+  @override
+  String get networkInterfaceManual => '手动输入名称';
+
+  @override
+  String get networkInterfaceRefresh => '重新扫描网卡';
+
+  @override
   String get copyEnvVar => '复制环境变量';
 
   @override

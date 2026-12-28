@@ -234,19 +234,120 @@ class InterfaceNameModeItem extends ConsumerWidget {
   }
 }
 
-class InterfaceNameItem extends ConsumerWidget {
+class InterfaceNameItem extends ConsumerStatefulWidget {
   const InterfaceNameItem({super.key});
 
   @override
-  Widget build(BuildContext context, ref) {
-    return ConfigTextItem(
-      title: (l) => l.interfaceName,
-      maxLength: TextInputLimits.name,
-      keyboardType: TextInputType.url,
-      selector: patchClashConfigProvider.select((state) => state.interfaceName),
-      onChanged: _tunWriter(
-        (state, value) => state.copyWith(interfaceName: value.trim()),
+  ConsumerState<InterfaceNameItem> createState() => _InterfaceNameItemState();
+}
+
+class _InterfaceNameItemState extends ConsumerState<InterfaceNameItem> {
+  static const _manualOption = '\u0000manual';
+  static const _refreshOption = '\u0000refresh';
+
+  late Future<List<NetworkInterface>> _interfaces;
+
+  @override
+  void initState() {
+    super.initState();
+    _interfaces = getNetworkInterfaces();
+  }
+
+  void _refreshInterfaces() {
+    setState(() {
+      _interfaces = getNetworkInterfaces();
+    });
+  }
+
+  void _setInterface(String name) {
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            interfaceNameMode: InterfaceNameMode.custom,
+            interfaceName: name.trim(),
+          ),
+        );
+  }
+
+  Future<void> _editInterface(String current) async {
+    final appLocalizations = context.appLocalizations;
+    final value = await dialogs.showCommonDialog<String>(
+      child: InputDialog(
+        title: appLocalizations.interfaceName,
+        value: current,
+        labelText: appLocalizations.interfaceName,
+        keyboardType: TextInputType.url,
+        inputFormatters: TextInputLimits.limit(TextInputLimits.name),
+        validator: (value) {
+          return value == null || value.trim().isEmpty
+              ? appLocalizations.emptyTip(appLocalizations.interfaceName)
+              : null;
+        },
       ),
+    );
+    if (!mounted || value == null) {
+      return;
+    }
+    _setInterface(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = ref.watch(
+      patchClashConfigProvider.select((state) => state.interfaceName),
+    );
+    return FutureBuilder<List<NetworkInterface>>(
+      future: _interfaces,
+      builder: (context, snapshot) {
+        final interfaces = snapshot.data ?? const <NetworkInterface>[];
+        final appLocalizations = context.appLocalizations;
+        final options =
+            {
+                for (final interface in interfaces) interface.name,
+                if (selected.isNotEmpty) selected,
+              }.toList()
+              ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()))
+              ..addAll([_manualOption, _refreshOption]);
+        return ConfigOptionsItem<String>(
+          title: (l) => l.interfaceName,
+          options: options,
+          textBuilder: (name) {
+            if (name == _manualOption) {
+              return appLocalizations.networkInterfaceManual;
+            }
+            if (name == _refreshOption) {
+              return appLocalizations.networkInterfaceRefresh;
+            }
+            if (name.isEmpty) {
+              return appLocalizations.networkInterfaceNotSelected;
+            }
+            for (final interface in interfaces) {
+              if (interface.name == name) {
+                return networkInterfaceLabel(interface);
+              }
+            }
+            if (name == selected) {
+              return appLocalizations.networkInterfaceUnavailable(name);
+            }
+            return name;
+          },
+          selector: patchClashConfigProvider.select(
+            (state) => state.interfaceName,
+          ),
+          onChanged: (_, value) {
+            if (value == _manualOption) {
+              unawaited(_editInterface(selected));
+              return;
+            }
+            if (value == _refreshOption) {
+              _refreshInterfaces();
+              return;
+            }
+            _setInterface(value);
+          },
+        );
+      },
     );
   }
 }
@@ -534,16 +635,22 @@ List<Widget> outboundItems({required bool isDesktop, required bool isLinux}) {
 
 List<Widget> networkOptionsItems({
   required bool isDesktop,
+  required bool isWindows,
   required bool isCustomInterfaceName,
 }) {
   return [
     if (isDesktop) const TUNItem(),
     // The recipe's patch drops interface-name on Android, so these rows only
-    // apply on desktop.
-    if (isDesktop) ...[
-      const InterfaceNameModeItem(),
-      if (isCustomInterfaceName) const InterfaceNameItem(),
-    ],
+    // apply on desktop; Windows moves them to Tools.
+    if (isDesktop && !isWindows)
+      ...interfaceSelectionItems(isCustomInterfaceName: isCustomInterfaceName),
+  ];
+}
+
+List<Widget> interfaceSelectionItems({required bool isCustomInterfaceName}) {
+  return [
+    const InterfaceNameModeItem(),
+    if (isCustomInterfaceName) const InterfaceNameItem(),
   ];
 }
 
@@ -618,9 +725,33 @@ class NetworkOptionsSection extends ConsumerWidget {
       title: appLocalizations.options,
       items: networkOptionsItems(
         isDesktop: system.isDesktop,
+        isWindows: system.isWindows,
         isCustomInterfaceName: isCustomInterfaceName,
       ),
       footer: system.isDesktop ? appLocalizations.tunDesc : null,
+    );
+  }
+}
+
+class OutboundInterfaceView extends ConsumerWidget {
+  const OutboundInterfaceView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isCustomInterfaceName = ref.watch(
+      patchClashConfigProvider.select(
+        (state) => state.interfaceNameMode == InterfaceNameMode.custom,
+      ),
+    );
+    return SectionsView(
+      children: [
+        generateSection(
+          title: context.appLocalizations.options,
+          items: interfaceSelectionItems(
+            isCustomInterfaceName: isCustomInterfaceName,
+          ),
+        ),
+      ],
     );
   }
 }

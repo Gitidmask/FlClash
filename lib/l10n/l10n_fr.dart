@@ -1613,6 +1613,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get interfaceName => 'Nom de l’interface';
 
   @override
+  String get networkInterfaceNotSelected => 'Sélectionnez une interface réseau';
+
+  @override
+  String networkInterfaceUnavailable(String name) {
+    return 'Interface réseau indisponible : $name';
+  }
+
+  @override
+  String get networkInterfaceManual => 'Saisir un nom manuellement';
+
+  @override
+  String get networkInterfaceRefresh => 'Rechercher à nouveau les interfaces';
+
+  @override
   String get copyEnvVar => 'Copier les variables d’environnement';
 
   @override

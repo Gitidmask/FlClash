@@ -14,6 +14,8 @@ class SetupAction extends _$SetupAction
     admitsTun: _admitsTun,
     buildProfile: _profileBuilder.build,
     recoverMissing: recoverMissingProfile,
+    checkBinding: () =>
+        ref.read(coreActionProvider.notifier).checkNetworkBindingGuard(),
   );
   @override
   final _setupScheduler = SerialTaskScheduler();
@@ -27,6 +29,11 @@ class SetupAction extends _$SetupAction
   Future<void>? _initialRun;
   var _resumeOnRestart = false;
   var _pendingForceApply = false;
+
+  bool get _needsBindingGuard =>
+      system.isWindows &&
+      ref.read(patchClashConfigProvider).interfaceNameMode ==
+          InterfaceNameMode.custom;
 
   @override
   void build() {}
@@ -162,6 +169,12 @@ class SetupAction extends _$SetupAction
   }
 
   Future<void> initStatus() async {
+    if (_needsBindingGuard &&
+        !await ref
+            .read(coreActionProvider.notifier)
+            .checkNetworkBindingGuard()) {
+      return;
+    }
     observeService();
     if (_initialRun == null) await _restoreStatus();
     if (_initialRun == null) {
@@ -252,6 +265,13 @@ class SetupAction extends _$SetupAction
   });
 
   Future<bool> setRunning(bool running, {bool initialize = false}) {
+    if (running && _needsBindingGuard) {
+      return _setRunningGuarded(initialize: initialize);
+    }
+    return _setRunning(running, initialize: initialize);
+  }
+
+  Future<bool> _setRunning(bool running, {bool initialize = false}) {
     if (running &&
         !initialize &&
         !ref.read(initProvider) &&
@@ -262,6 +282,16 @@ class SetupAction extends _$SetupAction
       RunRequest(phase: running ? DispatchPhase.start : DispatchPhase.stop),
       initialize: initialize,
     );
+  }
+
+  Future<bool> _setRunningGuarded({bool initialize = false}) async {
+    final allowed = await ref
+        .read(coreActionProvider.notifier)
+        .checkNetworkBindingGuard(shouldRun: true);
+    if (!allowed) {
+      return false;
+    }
+    return _setRunning(true, initialize: initialize);
   }
 
   Future<bool> _run(RunRequest request, {bool initialize = false}) {
@@ -524,6 +554,12 @@ class SetupAction extends _$SetupAction
   }
 
   Future<SetupResult> _patchConfig() async {
+    if (_needsBindingGuard &&
+        !await ref
+            .read(coreActionProvider.notifier)
+            .checkNetworkBindingGuard()) {
+      return SetupResult.failed;
+    }
     final DesktopCoreSession? session;
     switch (await _admit(null)) {
       case Refused(:final result):

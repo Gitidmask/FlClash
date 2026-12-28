@@ -1612,6 +1612,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get interfaceName => 'Nombre de interfaz';
 
   @override
+  String get networkInterfaceNotSelected => 'Selecciona una interfaz de red';
+
+  @override
+  String networkInterfaceUnavailable(String name) {
+    return 'Interfaz de red no disponible: $name';
+  }
+
+  @override
+  String get networkInterfaceManual => 'Introducir nombre manualmente';
+
+  @override
+  String get networkInterfaceRefresh => 'Volver a buscar interfaces';
+
+  @override
   String get copyEnvVar => 'Copiar variables de entorno';
 
   @override

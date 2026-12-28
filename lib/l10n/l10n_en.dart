@@ -1595,6 +1595,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get interfaceName => 'Interface name';
 
   @override
+  String get networkInterfaceNotSelected => 'Select a network interface';
+
+  @override
+  String networkInterfaceUnavailable(String name) {
+    return 'Network interface is unavailable: $name';
+  }
+
+  @override
+  String get networkInterfaceManual => 'Enter name manually';
+
+  @override
+  String get networkInterfaceRefresh => 'Rescan interfaces';
+
+  @override
   String get copyEnvVar => 'Copy environment variables';
 
   @override

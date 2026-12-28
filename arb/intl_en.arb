@@ -544,6 +544,17 @@
   "interfaceNameModeFollow": "Follow config",
   "interfaceNameModeCustom": "Custom",
   "interfaceName": "Interface name",
+  "networkInterfaceNotSelected": "Select a network interface",
+  "networkInterfaceUnavailable": "Network interface is unavailable: {name}",
+  "@networkInterfaceUnavailable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "networkInterfaceManual": "Enter name manually",
+  "networkInterfaceRefresh": "Rescan interfaces",
   "copyEnvVar": "Copy environment variables",
   "memoryCardSettings": "Memory card settings",
   "memoryDistribution": "Breakdown",

@@ -1556,6 +1556,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get interfaceName => '인터페이스 이름';
 
   @override
+  String get networkInterfaceNotSelected => '네트워크 인터페이스를 선택하세요';
+
+  @override
+  String networkInterfaceUnavailable(String name) {
+    return '네트워크 인터페이스를 사용할 수 없음: $name';
+  }
+
+  @override
+  String get networkInterfaceManual => '이름 직접 입력';
+
+  @override
+  String get networkInterfaceRefresh => '네트워크 인터페이스 다시 검색';
+
+  @override
   String get copyEnvVar => '환경 변수 복사';
 
   @override

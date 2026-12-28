@@ -83,20 +83,23 @@ mixin _SetupRestart on _$SetupAction, _SetupTunAuthorization {
     final core = ref.read(coreActionProvider.notifier);
     var succeeded = false;
     try {
-      await requestAdmin(
-        ref.read(patchClashConfigProvider).tun.enable,
-        onGrant: request._hold,
-      );
-      for (
-        var step = request._take();
-        step != _RestartStep.idle;
-        step = request._take()
-      ) {
-        if (step == _RestartStep.fresh && !await core._relaunch()) {
-          succeeded = false;
-          break;
+      final config = ref.read(patchClashConfigProvider);
+      final guarded =
+          system.isWindows &&
+          config.interfaceNameMode == InterfaceNameMode.custom;
+      if (!guarded || await core.checkNetworkBindingGuard()) {
+        await requestAdmin(config.tun.enable, onGrant: request._hold);
+        for (
+          var step = request._take();
+          step != _RestartStep.idle;
+          step = request._take()
+        ) {
+          if (step == _RestartStep.fresh && !await core._relaunch()) {
+            succeeded = false;
+            break;
+          }
+          succeeded = await _applyAfterRestart(request, step) is SetupApplied;
         }
-        succeeded = await _applyAfterRestart(request, step) is SetupApplied;
       }
     } catch (error) {
       await _finish(request, false);

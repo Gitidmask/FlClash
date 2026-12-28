@@ -1557,6 +1557,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get interfaceName => 'インターフェース名';
 
   @override
+  String get networkInterfaceNotSelected => 'ネットワークインターフェースを選択してください';
+
+  @override
+  String networkInterfaceUnavailable(String name) {
+    return 'ネットワークインターフェースを利用できません: $name';
+  }
+
+  @override
+  String get networkInterfaceManual => '名前を手動入力';
+
+  @override
+  String get networkInterfaceRefresh => 'ネットワークインターフェースを再スキャン';
+
+  @override
   String get copyEnvVar => '環境変数をコピー';
 
   @override

@@ -5,6 +5,7 @@ export 'connection_counters.dart';
 export 'icon.dart';
 export 'input.dart';
 export 'last_update_time_text.dart';
+export 'network_binding_banner.dart';
 export 'palette.dart';
 export 'plain_text.dart';
 export 'record.dart';

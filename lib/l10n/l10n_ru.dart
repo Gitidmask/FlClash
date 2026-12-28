@@ -1596,6 +1596,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get interfaceName => 'Имя интерфейса';
 
   @override
+  String get networkInterfaceNotSelected => 'Выберите сетевой интерфейс';
+
+  @override
+  String networkInterfaceUnavailable(String name) {
+    return 'Сетевой интерфейс недоступен: $name';
+  }
+
+  @override
+  String get networkInterfaceManual => 'Ввести имя вручную';
+
+  @override
+  String get networkInterfaceRefresh => 'Повторно найти интерфейсы';
+
+  @override
   String get copyEnvVar => 'Копировать переменные окружения';
 
   @override
