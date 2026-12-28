@@ -116,16 +116,13 @@ jobs:
             exit $LASTEXITCODE
           }
 
-      - name: Resolve package version environment
+      - name: Build Windows amd64 portable zip
         shell: pwsh
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -notmatch '^v') {
             Remove-Item Env:GITHUB_REF_TYPE
-            "GITHUB_REF_TYPE=nightly" | Add-Content -Path $env:GITHUB_ENV
           }
-
-      - name: Build Windows amd64 portable zip
-        run: dart tool/package.dart windows --targets zip --arch amd64 --env stable -v
+          dart tool/package.dart windows --targets zip --arch amd64 --env stable -v
 
       - name: Upload Windows amd64 portable zip
         uses: actions/upload-artifact@v4
