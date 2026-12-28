@@ -4,6 +4,11 @@ part of '../action.dart';
 class CoreAction extends _$CoreAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
+  bool get _needsBindingGuard =>
+      system.isWindows &&
+      ref.read(patchClashConfigProvider).interfaceNameMode ==
+          InterfaceNameMode.custom;
+
   ({String? uplink})? _lastNetwork;
   bool _bindingOperationInProgress = false;
   bool _bindingRecoveryRequested = false;
@@ -40,11 +45,13 @@ class CoreAction extends _$CoreAction {
   Future<void> startCore() async {
     ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
     try {
-      final bindingCheck = await _checkNetworkBinding();
-      if (!bindingCheck.isHealthy) {
-        ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-        await _stopForBindingFailure(bindingCheck);
-        return;
+      if (_needsBindingGuard) {
+        final bindingCheck = await _checkNetworkBinding();
+        if (!bindingCheck.isHealthy) {
+          ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+          await _stopForBindingFailure(bindingCheck);
+          return;
+        }
       }
       final result = await startLifecycle();
       await _applyLifecycleResult(result);
