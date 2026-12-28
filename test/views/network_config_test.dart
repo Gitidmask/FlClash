@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../helpers/glyph_finders.dart';
+import '../helpers/network_interfaces.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import '../helpers/host_scaffold.dart';
@@ -234,6 +235,26 @@ void main() {
     final input = tester.widget<EditableText>(find.byType(EditableText));
     expect(input.autocorrect, isFalse);
     expect(input.enableIMEPersonalizedLearning, isFalse);
+  });
+
+  testWidgets('the interface name picker lists adapters and manual actions', (
+    tester,
+  ) async {
+    final previousLister = listNetworkInterfaces;
+    addTearDown(() => listNetworkInterfaces = previousLister);
+    listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+      testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+      testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+    ];
+
+    await pumpItem(tester, const InterfaceNameItem());
+    await tester.tap(find.byType(ListRow).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('WLAN (192.168.1.20)'), findsOneWidget);
+    expect(find.text('Ethernet (10.0.0.20)'), findsOneWidget);
+    expect(find.text('Enter name manually'), findsOneWidget);
+    expect(find.text('Rescan interfaces'), findsOneWidget);
   });
 
   group('network options items', () {
