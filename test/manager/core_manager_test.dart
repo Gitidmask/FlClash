@@ -15,6 +15,7 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/providers/network_binding.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
@@ -103,6 +104,16 @@ class _LostRecordingSetupAction extends SetupAction {
 
   @override
   void onCoreLost() => lostCount++;
+}
+
+class _InterfaceCheckCoreAction extends CoreAction {
+  int checks = 0;
+
+  @override
+  Future<bool> enforceNetworkBinding() async {
+    checks++;
+    return true;
+  }
 }
 
 class _Feeds {
@@ -337,6 +348,60 @@ void main() {
       profileSwitchTempDir.deleteSync(recursive: true);
     } catch (_) {}
   });
+
+  testWidgets('checks network binding while the core or a failure is active', (
+    tester,
+  ) async {
+    late _InterfaceCheckCoreAction coreAction;
+    final harness = _harness();
+    final container = await _pumpCoreManager(
+      tester,
+      harness.mocks.controller,
+      overrides: [
+        coreActionProvider.overrideWith(() {
+          coreAction = _InterfaceCheckCoreAction();
+          return coreAction;
+        }),
+      ],
+    );
+    coreAction =
+        container.read(coreActionProvider.notifier)
+            as _InterfaceCheckCoreAction;
+
+    container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    await tester.pump();
+    coreAction.checks = 0;
+
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+
+    expect(coreAction.checks, 1);
+
+    container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    await tester.pump();
+    final stoppedChecks = coreAction.checks;
+    await tester.pump(const Duration(seconds: 4));
+    expect(coreAction.checks, stoppedChecks);
+
+    container
+        .read(networkBindingFailureProvider.notifier)
+        .show(const NetworkBindingIssue.unavailable(['WLAN']));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+
+    expect(coreAction.checks, stoppedChecks + 1);
+
+    container.read(networkBindingFailureProvider.notifier).clear();
+    await tester.pump();
+    final recoveredChecks = coreAction.checks;
+    await tester.pump(const Duration(seconds: 4));
+    expect(coreAction.checks, recoveredChecks);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, skip: !Platform.isWindows);
 
   testWidgets('usage is collected on connect and every minute until the '
       'switch ends the recording', (tester) async {

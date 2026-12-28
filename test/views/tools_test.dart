@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -7,6 +9,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/dns.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/config/mitm.dart';
+import 'package:fl_clash/views/config/network.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/theme.dart';
 import 'package:fl_clash/views/views.dart';
@@ -15,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/mitm_fakes.dart';
+import '../helpers/network_interfaces.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -170,5 +174,117 @@ void main() {
 
     expect(find.byType(LogsView), findsOneWidget);
     expect(tester.takeException(), null);
+  });
+
+  group('outbound interface', () {
+    Future<ProviderContainer> pumpTools(
+      WidgetTester tester, {
+      required InterfaceNameMode mode,
+      required String name,
+    }) async {
+      tester.view.physicalSize = const Size(1400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer(
+        overrides: [
+          noMitmCertificate,
+          profilesProvider.overrideWith(TestProfiles.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container
+          .read(viewSizeProvider.notifier)
+          .update((_) => const Size(1400, 2000));
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) =>
+                state.copyWith(interfaceNameMode: mode, interfaceName: name),
+          );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: ToolsView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    testWidgets('shows the outbound interface between settings and other', (
+      tester,
+    ) async {
+      final previousLister = listNetworkInterfaces;
+      addTearDown(() => listNetworkInterfaces = previousLister);
+      listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+        testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+      ];
+
+      await pumpTools(tester, mode: InterfaceNameMode.custom, name: 'WLAN');
+      final localizations = currentAppLocalizations;
+
+      expect(find.text(localizations.interfaceNameMode), findsOneWidget);
+      expect(
+        find.text('${localizations.interfaceNameModeCustom} · WLAN'),
+        findsOneWidget,
+      );
+
+      final settingsY = tester.getTopLeft(find.text(localizations.settings)).dy;
+      final interfaceY = tester
+          .getTopLeft(find.text(localizations.interfaceNameMode))
+          .dy;
+      final otherY = tester.getTopLeft(find.text(localizations.other)).dy;
+      expect(settingsY, lessThan(interfaceY));
+      expect(interfaceY, lessThan(otherY));
+    }, skip: !Platform.isWindows);
+
+    testWidgets('describes every outbound interface mode', (tester) async {
+      final container = await pumpTools(
+        tester,
+        mode: InterfaceNameMode.clear,
+        name: 'WLAN',
+      );
+      final localizations = currentAppLocalizations;
+      expect(find.text(localizations.interfaceNameModeClear), findsOneWidget);
+
+      final notifier = container.read(patchClashConfigProvider.notifier);
+      notifier.update(
+        (state) => state.copyWith(interfaceNameMode: InterfaceNameMode.follow),
+      );
+      await tester.pump();
+      expect(find.text(localizations.interfaceNameModeFollow), findsOneWidget);
+
+      notifier.update(
+        (state) => state.copyWith(
+          interfaceNameMode: InterfaceNameMode.custom,
+          interfaceName: '',
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.text(localizations.networkInterfaceNotSelected),
+        findsOneWidget,
+      );
+    }, skip: !Platform.isWindows);
+
+    testWidgets('opens the dedicated outbound interface page', (tester) async {
+      final previousLister = listNetworkInterfaces;
+      addTearDown(() => listNetworkInterfaces = previousLister);
+      listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+        testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+      ];
+
+      await pumpTools(tester, mode: InterfaceNameMode.custom, name: 'WLAN');
+      await tester.tap(find.text(currentAppLocalizations.interfaceNameMode));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OutboundInterfaceView), findsOneWidget);
+      expect(find.byType(InterfaceNameModeItem), findsOneWidget);
+      expect(find.byType(InterfaceNameItem), findsOneWidget);
+    }, skip: !Platform.isWindows);
   });
 }

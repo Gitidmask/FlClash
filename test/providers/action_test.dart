@@ -6,6 +6,7 @@ import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/common/network.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart' as db;
 import 'package:fl_clash/enum/enum.dart';
@@ -15,6 +16,7 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/network_binding.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
@@ -26,6 +28,7 @@ import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
 import '../helpers/database.dart';
 import '../helpers/fake_desktop_window.dart';
+import '../helpers/network_interfaces.dart';
 import '../helpers/preferences.dart';
 import '../helpers/test_profiles.dart';
 
@@ -833,6 +836,412 @@ void main() {
       expect(coreAction.initCoreCount, 1);
       expect(container.read(coreStatusProvider), CoreStatus.connected);
     });
+
+    group('Windows network binding', () {
+      late NetworkInterfaceLister previousLister;
+
+      setUp(() {
+        previousLister = listNetworkInterfaces;
+      });
+
+      tearDown(() {
+        listNetworkInterfaces = previousLister;
+      });
+
+      void listing(List<NetworkInterface> interfaces) {
+        listNetworkInterfaces = ({bool includeLoopback = false}) async =>
+            interfaces;
+      }
+
+      void setConfig(
+        ProviderContainer container,
+        InterfaceNameMode mode,
+        String name,
+      ) {
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) =>
+                  state.copyWith(interfaceNameMode: mode, interfaceName: name),
+            );
+      }
+
+      test(
+        'startCore refuses an unavailable selected Windows interface',
+        () async {
+          listing([
+            testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+          ]);
+          final container = ProviderContainer(
+            overrides: [
+              coreActionProvider.overrideWith(_TestCoreAction.new),
+              setupActionProvider.overrideWith(_TestSetupAction.new),
+            ],
+          );
+          addTearDown(container.dispose);
+          setConfig(container, InterfaceNameMode.custom, 'Offline');
+          final coreAction =
+              container.read(coreActionProvider.notifier) as _TestCoreAction;
+          final setupAction =
+              container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+          await coreAction.startCore();
+
+          expect(coreAction.startLifecycleCount, 0);
+          expect(container.read(coreStatusProvider), CoreStatus.disconnected);
+          expect(
+            container.read(networkBindingFailureProvider)?.unavailableNames,
+            ['Offline'],
+          );
+          expect(setupAction.setRunningCalls, isEmpty);
+        },
+        skip: !Platform.isWindows,
+      );
+
+      test(
+        'startCore rejects a custom mode without a selected interface',
+        () async {
+          listing([
+            testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+          ]);
+          final container = ProviderContainer(
+            overrides: [coreActionProvider.overrideWith(_TestCoreAction.new)],
+          );
+          addTearDown(container.dispose);
+          setConfig(container, InterfaceNameMode.custom, '');
+          final coreAction =
+              container.read(coreActionProvider.notifier) as _TestCoreAction;
+
+          await coreAction.startCore();
+
+          expect(coreAction.startLifecycleCount, 0);
+          expect(container.read(coreStatusProvider), CoreStatus.disconnected);
+          expect(
+            container.read(networkBindingFailureProvider)?.selectionMissing,
+            isTrue,
+          );
+        },
+        skip: !Platform.isWindows,
+      );
+
+      test(
+        'recovers an auto-run startup after its interface returns',
+        () async {
+          final mocks = coreMocks();
+          final container = ProviderContainer(
+            overrides: [
+              coreHandlerProvider.overrideWithValue(mocks.controller),
+              coreActionProvider.overrideWith(_TestCoreAction.new),
+              setupActionProvider.overrideWith(_TestSetupAction.new),
+            ],
+          );
+          addTearDown(container.dispose);
+          container
+              .read(appSettingProvider.notifier)
+              .update((state) => state.copyWith(autoRun: true));
+          setConfig(container, InterfaceNameMode.custom, 'WLAN');
+          listing([
+            testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+          ]);
+          final coreAction =
+              container.read(coreActionProvider.notifier) as _TestCoreAction;
+          final setupAction =
+              container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+          await coreAction.startCore();
+          expect(coreAction.startLifecycleCount, 0);
+          expect(
+            container.read(networkBindingFailureProvider)?.unavailableNames,
+            ['WLAN'],
+          );
+
+          listing([
+            testNetworkInterface('WLAN', addresses: ['192.168.43.20']),
+          ]);
+          final healthy = await coreAction.enforceNetworkBinding();
+
+          expect(healthy, isTrue);
+          expect(coreAction.startLifecycleCount, 1);
+          expect(container.read(coreStatusProvider), CoreStatus.connected);
+          expect(setupAction.setRunningCalls, [(true, true)]);
+          expect(container.read(networkBindingFailureProvider), isNull);
+        },
+        skip: !Platform.isWindows,
+      );
+
+      test(
+        'stops listeners on interface loss and restores them on return',
+        () async {
+          final mocks = coreMocks();
+          final container = ProviderContainer(
+            overrides: [
+              coreHandlerProvider.overrideWithValue(mocks.controller),
+              coreActionProvider.overrideWith(_TestCoreAction.new),
+              setupActionProvider.overrideWith(_TestSetupAction.new),
+            ],
+          );
+          addTearDown(container.dispose);
+          setConfig(container, InterfaceNameMode.custom, 'WLAN');
+          listing([
+            testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+          ]);
+          container.read(runTimeProvider.notifier).value = 0;
+          container.read(coreStatusProvider.notifier).value =
+              CoreStatus.connected;
+          final coreAction =
+              container.read(coreActionProvider.notifier) as _TestCoreAction;
+          final setupAction =
+              container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+          final failed = await coreAction.enforceNetworkBinding();
+
+          expect(failed, isFalse);
+          expect(
+            container.read(networkBindingFailureProvider)?.unavailableNames,
+            ['WLAN'],
+          );
+          expect(setupAction.setRunningCalls, [(false, false)]);
+          expect(container.read(coreStatusProvider), CoreStatus.connected);
+
+          final repeated = await coreAction.enforceNetworkBinding();
+          expect(repeated, isFalse);
+          expect(setupAction.setRunningCalls, [(false, false)]);
+
+          listing([
+            testNetworkInterface('WLAN', addresses: ['192.168.43.20']),
+          ]);
+          final recovered = await coreAction.enforceNetworkBinding();
+
+          expect(recovered, isTrue);
+          expect(setupAction.setRunningCalls, [(false, false), (true, true)]);
+          expect(coreAction.startLifecycleCount, 0);
+          expect(container.read(networkBindingFailureProvider), isNull);
+        },
+        skip: !Platform.isWindows,
+      );
+
+      test('applies the profile when binding recovers without a run', () async {
+        final previousApplied = globalState.appliedConfig;
+        addTearDown(() => globalState.appliedConfig = previousApplied);
+        globalState.appliedConfig = const AppliedUnknown();
+        final mocks = coreMocks();
+        final container = ProviderContainer(
+          overrides: [
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            coreActionProvider.overrideWith(_TestCoreAction.new),
+            setupActionProvider.overrideWith(_TestSetupAction.new),
+          ],
+        );
+        addTearDown(container.dispose);
+        setConfig(container, InterfaceNameMode.custom, 'WLAN');
+        listing([
+          testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+        ]);
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        final coreAction =
+            container.read(coreActionProvider.notifier) as _TestCoreAction;
+        final setupAction =
+            container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+        await coreAction.enforceNetworkBinding();
+        expect(setupAction.setRunningCalls, isEmpty);
+
+        listing([
+          testNetworkInterface('WLAN', addresses: ['192.168.43.20']),
+        ]);
+        final recovered = await coreAction.enforceNetworkBinding();
+
+        expect(recovered, isTrue);
+        expect(setupAction.setRunningCalls, isEmpty);
+        expect(setupAction.applyProfileCount, 1);
+        expect(container.read(networkBindingFailureProvider), isNull);
+      }, skip: !Platform.isWindows);
+
+      test(
+        'reportNetworkChange stops before notifying the Core after interface loss',
+        () async {
+          final mocks = coreMocks();
+          when(() => mocks.api.updateNetwork()).thenAnswer((_) async {});
+          final container = ProviderContainer(
+            overrides: [
+              coreHandlerProvider.overrideWithValue(mocks.controller),
+              coreActionProvider.overrideWith(_TestCoreAction.new),
+              setupActionProvider.overrideWith(_TestSetupAction.new),
+            ],
+          );
+          addTearDown(container.dispose);
+          setConfig(container, InterfaceNameMode.custom, 'WLAN');
+          listing([
+            testNetworkInterface('Ethernet', addresses: ['10.0.0.20']),
+          ]);
+          container.read(runTimeProvider.notifier).value = 0;
+          container.read(coreStatusProvider.notifier).value =
+              CoreStatus.connected;
+          final coreAction =
+              container.read(coreActionProvider.notifier) as _TestCoreAction;
+          final setupAction =
+              container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+          await coreAction.reportNetworkChange('wired');
+
+          expect(setupAction.setRunningCalls, [(false, false)]);
+          verifyNever(() => mocks.api.updateNetwork());
+          expect(
+            container.read(networkBindingFailureProvider)?.unavailableNames,
+            ['WLAN'],
+          );
+        },
+        skip: !Platform.isWindows,
+      );
+
+      test(
+        'restartCore refuses an unavailable selected Windows interface',
+        () async {
+          final mocks = coreMocks();
+          final container = ProviderContainer(
+            overrides: [
+              coreHandlerProvider.overrideWithValue(mocks.controller),
+              coreActionProvider.overrideWith(_TestCoreAction.new),
+              setupActionProvider.overrideWith(_TestSetupAction.new),
+            ],
+          );
+          addTearDown(container.dispose);
+          setConfig(container, InterfaceNameMode.custom, 'Offline');
+          listing([
+            testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+          ]);
+          container.read(runTimeProvider.notifier).value = 0;
+          container.read(coreStatusProvider.notifier).value =
+              CoreStatus.connected;
+          final coreAction =
+              container.read(coreActionProvider.notifier) as _TestCoreAction;
+          final setupAction =
+              container.read(setupActionProvider.notifier) as _TestSetupAction;
+
+          final restarted = await coreAction.restartCore();
+
+          expect(restarted, isFalse);
+          expect(coreAction.lifecycleRestartCount, 0);
+          expect(setupAction.setRunningCalls, [(false, false)]);
+          expect(
+            container.read(networkBindingFailureProvider)?.unavailableNames,
+            ['Offline'],
+          );
+        },
+        skip: !Platform.isWindows,
+      );
+
+      group('SetupAction guard', () {
+        ProviderContainer guardContainer(
+          List<NetworkInterface> interfaces, {
+          String interfaceName = 'Offline',
+        }) {
+          listing(interfaces);
+          final mocks = coreMocks();
+          final container = ProviderContainer(
+            overrides: [
+              coreHandlerProvider.overrideWithValue(mocks.controller),
+              coreActionProvider.overrideWith(_TestCoreAction.new),
+              setupActionProvider.overrideWith(_BindingSetupAction.new),
+            ],
+          );
+          addTearDown(container.dispose);
+          setConfig(container, InterfaceNameMode.custom, interfaceName);
+          return container;
+        }
+
+        test('initStatus returns before restoring a run', () async {
+          final container = guardContainer([
+            testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+          ]);
+          final setupAction =
+              container.read(setupActionProvider.notifier)
+                  as _BindingSetupAction;
+
+          await setupAction.initStatus();
+
+          expect(setupAction.restoreCount, 0);
+          expect(setupAction.listening, isEmpty);
+          expect(
+            container.read(networkBindingFailureProvider)?.unavailableNames,
+            ['Offline'],
+          );
+        }, skip: !Platform.isWindows);
+
+        test('setRunning refuses an unavailable selected interface', () async {
+          final container = guardContainer([
+            testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+          ]);
+          final setupAction =
+              container.read(setupActionProvider.notifier)
+                  as _BindingSetupAction;
+
+          final started = await setupAction.setRunning(true, initialize: true);
+
+          expect(started, isFalse);
+          expect(setupAction.listening, isEmpty);
+          expect(
+            container.read(networkBindingFailureProvider)?.unavailableNames,
+            ['Offline'],
+          );
+        }, skip: !Platform.isWindows);
+
+        test(
+          'applyProfile refuses an unavailable selected interface',
+          () async {
+            final container = guardContainer([
+              testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+            ]);
+            final setupAction =
+                container.read(setupActionProvider.notifier)
+                    as _BindingSetupAction;
+
+            final applied = await setupAction.applyProfile(force: true);
+
+            expect(applied, isFalse);
+            expect(
+              container.read(networkBindingFailureProvider)?.unavailableNames,
+              ['Offline'],
+            );
+          },
+          skip: !Platform.isWindows,
+        );
+
+        test('updateConfig refuses to patch the Core', () async {
+          listing([
+            testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+          ]);
+          registerFallbackValue(const ConfigPatch());
+          final mocks = coreMocks();
+          final container = ProviderContainer(
+            overrides: [
+              coreHandlerProvider.overrideWithValue(mocks.controller),
+              coreActionProvider.overrideWith(_TestCoreAction.new),
+              setupActionProvider.overrideWith(_BindingSetupAction.new),
+            ],
+          );
+          addTearDown(container.dispose);
+          setConfig(container, InterfaceNameMode.custom, 'Offline');
+          final setupAction =
+              container.read(setupActionProvider.notifier)
+                  as _BindingSetupAction;
+
+          await setupAction.updateConfig();
+
+          expect(
+            container.read(networkBindingFailureProvider)?.unavailableNames,
+            ['Offline'],
+          );
+          verifyNever(
+            () => mocks.api.patchConfig(
+              any(),
+              generation: any(named: 'generation'),
+            ),
+          );
+        }, skip: !Platform.isWindows);
+      });
+    });
   });
 
   group('SetupAction', () {
@@ -1229,6 +1638,7 @@ class _BootResources extends ResourcesAction {
 }
 
 class _TestCoreAction extends CoreAction {
+  int startLifecycleCount = 0;
   int lifecycleRestartCount = 0;
   int initCoreCount = 0;
   Completer<CoreLifecycleResult>? restartCompleter;
@@ -1243,6 +1653,7 @@ class _TestCoreAction extends CoreAction {
 
   @override
   Future<CoreLifecycleResult> startLifecycle() {
+    startLifecycleCount++;
     return startCompleter?.future ?? Future.value(startResult);
   }
 
@@ -1266,12 +1677,15 @@ class _TestSetupAction extends SetupAction {
   int setRunningCount = 0;
   int applyProfileCount = 0;
   bool setRunningResult = true;
+  final setRunningCalls = <(bool, bool)>[];
   Completer<void>? firstApplyStarted;
   Completer<void>? firstApplyCompleter;
 
   @override
-  Future<bool> setRunning(bool running, {bool initialize = false}) async =>
-      true;
+  Future<bool> setRunning(bool running, {bool initialize = false}) async {
+    setRunningCalls.add((running, initialize));
+    return true;
+  }
 
   @override
   Future<SetupResult> runSetup({
@@ -1290,6 +1704,25 @@ class _TestSetupAction extends SetupAction {
       await firstApplyCompleter?.future;
     }
     return SetupResult.applied;
+  }
+}
+
+class _BindingSetupAction extends SetupAction {
+  int restoreCount = 0;
+  final listening = <bool>[];
+
+  @override
+  bool get tunNeedsAuthorization => false;
+
+  @override
+  Future<int?> restoreService(bool autoRun) async {
+    restoreCount++;
+    return null;
+  }
+
+  @override
+  Future<void> setListening(bool running) async {
+    listening.add(running);
   }
 }
 

@@ -71,6 +71,63 @@ void main() {
     expect(_v6('fe80::1').isIPv4, isFalse);
   });
 
+  group('getNetworkInterfaces', () {
+    test('filters unusable addresses and sorts by name', () async {
+      listing([
+        _FakeInterface('WLAN', [_v4('192.168.1.20')]),
+        _FakeInterface('empty', const []),
+        _FakeInterface('link-local', [_v6('fe80::1')]),
+        _FakeInterface('Ethernet', [_v4('10.0.0.20')]),
+        _FakeInterface('loopback', [_v4('127.0.0.1')]),
+        _FakeInterface('unspecified', [_v4('0.0.0.0'), _v6('::')]),
+        _FakeInterface('', [_v4('10.0.0.30')]),
+      ]);
+
+      final interfaces = await getNetworkInterfaces();
+
+      expect(interfaces.map((interface) => interface.name), [
+        'Ethernet',
+        'WLAN',
+      ]);
+    });
+
+    test('labels an interface with its preferred IPv4 address', () {
+      final interface = _FakeInterface('WLAN', [
+        _v6('2001:db8::1'),
+        _v4('192.168.1.20'),
+      ]);
+
+      expect(networkInterfaceLabel(interface), 'WLAN (192.168.1.20)');
+    });
+
+    test('labels an interface with a usable IPv6 address as a fallback', () {
+      final interface = _FakeInterface('WLAN', [
+        _v6('fe80::1'),
+        _v6('2001:db8::1'),
+      ]);
+
+      expect(networkInterfaceLabel(interface), 'WLAN (2001:db8::1)');
+    });
+
+    test('labels an interface without a usable address by name', () {
+      final interface = _FakeInterface('WLAN', [_v6('fe80::1')]);
+
+      expect(networkInterfaceLabel(interface), 'WLAN');
+    });
+
+    test('never asks for the loopback interface', () async {
+      bool? asked;
+      listNetworkInterfaces = ({bool includeLoopback = false}) async {
+        asked = includeLoopback;
+        return [];
+      };
+
+      await getNetworkInterfaces();
+
+      expect(asked, isFalse);
+    });
+  });
+
   group('getLocalIpAddress', () {
     test('prefers a wireless interface over a wired one', () async {
       listing([

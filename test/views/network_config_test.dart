@@ -104,6 +104,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> pumpBody(WidgetTester tester, Widget body) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(child: HostScaffold(body: body)),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('the saved TUN switch stays on after a failure', (tester) async {
     container
         .read(patchClashConfigProvider.notifier)
@@ -227,9 +242,18 @@ void main() {
   testWidgets('the keyboard neither corrects nor learns the interface name', (
     tester,
   ) async {
-    await pumpItem(tester, const InterfaceNameItem());
+    final previousLister = listNetworkInterfaces;
+    addTearDown(() => listNetworkInterfaces = previousLister);
+    listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+      testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+    ];
 
-    await tester.tap(find.text(currentAppLocalizations.interfaceName));
+    await pumpItem(tester, const InterfaceNameItem());
+    await tester.tap(find.byType(ListRow).first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text(currentAppLocalizations.networkInterfaceManual).last,
+    );
     await tester.pumpAndSettle();
 
     final input = tester.widget<EditableText>(find.byType(EditableText));
@@ -237,7 +261,7 @@ void main() {
     expect(input.enableIMEPersonalizedLearning, isFalse);
   });
 
-  testWidgets('the interface name picker lists adapters and manual actions', (
+  testWidgets('the interface name picker writes a detected adapter', (
     tester,
   ) async {
     final previousLister = listNetworkInterfaces;
@@ -250,20 +274,93 @@ void main() {
     await pumpItem(tester, const InterfaceNameItem());
     await tester.tap(find.byType(ListRow).first);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('WLAN (192.168.1.20)').last);
+    await tester.pumpAndSettle();
 
-    expect(find.text('WLAN (192.168.1.20)'), findsOneWidget);
-    expect(find.text('Ethernet (10.0.0.20)'), findsOneWidget);
-    expect(find.text('Enter name manually'), findsOneWidget);
-    expect(find.text('Rescan interfaces'), findsOneWidget);
+    final config = container.read(patchClashConfigProvider);
+    expect(config.interfaceNameMode, InterfaceNameMode.custom);
+    expect(config.interfaceName, 'WLAN');
+  });
+
+  testWidgets('the interface name picker marks a missing adapter', (
+    tester,
+  ) async {
+    final previousLister = listNetworkInterfaces;
+    addTearDown(() => listNetworkInterfaces = previousLister);
+    listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+      testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+    ];
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            interfaceNameMode: InterfaceNameMode.custom,
+            interfaceName: 'Offline',
+          ),
+        );
+
+    await pumpItem(tester, const InterfaceNameItem());
+
+    expect(
+      find.text(currentAppLocalizations.networkInterfaceUnavailable('Offline')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the interface name picker offers manual entry and refresh', (
+    tester,
+  ) async {
+    final previousLister = listNetworkInterfaces;
+    addTearDown(() => listNetworkInterfaces = previousLister);
+    var listings = 0;
+    listNetworkInterfaces = ({bool includeLoopback = false}) async {
+      listings++;
+      return [
+        testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+      ];
+    };
+
+    await pumpItem(tester, const InterfaceNameItem());
+    final localizations = currentAppLocalizations;
+    expect(
+      find.text(localizations.networkInterfaceNotSelected),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byType(ListRow).first);
+    await tester.pumpAndSettle();
+    expect(find.text(localizations.networkInterfaceManual), findsOneWidget);
+    expect(find.text(localizations.networkInterfaceRefresh), findsOneWidget);
+
+    await tester.tap(find.text(localizations.networkInterfaceManual).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(InputDialog), findsOneWidget);
+    await tester.enterText(find.byType(TextField), ' Manual ');
+    await tester.tap(find.text(localizations.submit));
+    await tester.pumpAndSettle();
+
+    final config = container.read(patchClashConfigProvider);
+    expect(config.interfaceNameMode, InterfaceNameMode.custom);
+    expect(config.interfaceName, 'Manual');
+
+    await tester.tap(find.byType(ListRow).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(localizations.networkInterfaceRefresh).last);
+    await tester.pumpAndSettle();
+
+    expect(listings, 2);
+    expect(container.read(patchClashConfigProvider).interfaceName, 'Manual');
   });
 
   group('network options items', () {
     List<Type> types({
       required bool isDesktop,
+      bool isWindows = false,
       bool isCustomInterfaceName = true,
     }) {
       return networkOptionsItems(
         isDesktop: isDesktop,
+        isWindows: isWindows,
         isCustomInterfaceName: isCustomInterfaceName,
       ).map((item) => item.runtimeType).toList();
     }
@@ -284,6 +381,42 @@ void main() {
         isNot(contains(InterfaceNameItem)),
       );
     });
+
+    test('Windows moves interface rows out of advanced network settings', () {
+      final windowsTypes = networkOptionsItems(
+        isDesktop: true,
+        isWindows: true,
+        isCustomInterfaceName: true,
+      ).map((item) => item.runtimeType);
+
+      expect(windowsTypes, contains(TUNItem));
+      expect(windowsTypes, isNot(contains(InterfaceNameModeItem)));
+      expect(windowsTypes, isNot(contains(InterfaceNameItem)));
+    });
+  });
+
+  testWidgets('the dedicated outbound interface view exposes the picker', (
+    tester,
+  ) async {
+    final previousLister = listNetworkInterfaces;
+    addTearDown(() => listNetworkInterfaces = previousLister);
+    listNetworkInterfaces = ({bool includeLoopback = false}) async => [
+      testNetworkInterface('WLAN', addresses: ['192.168.1.20']),
+    ];
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            interfaceNameMode: InterfaceNameMode.custom,
+            interfaceName: 'WLAN',
+          ),
+        );
+
+    await pumpBody(tester, const OutboundInterfaceView());
+
+    expect(find.byType(InterfaceNameModeItem), findsOneWidget);
+    expect(find.byType(InterfaceNameItem), findsOneWidget);
+    expect(find.text('WLAN (192.168.1.20)'), findsOneWidget);
   });
 
   group('tun settings', () {
