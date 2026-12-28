@@ -132,3 +132,29 @@ jobs:
           name: flclash-windows-amd64-portable
           path: ./dist
           if-no-files-found: error
+
+  windows-portable-release:
+    name: Publish Windows portable release
+    if: startsWith(github.ref, 'refs/tags/windows-build-')
+    needs: windows-portable
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows amd64 portable zip
+        uses: actions/download-artifact@v4
+        with:
+          name: flclash-windows-amd64-portable
+          path: dist
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Windows portable ${{ github.ref_name }}
+          body: Windows amd64 portable build for ${{ github.sha }}.
+          prerelease: true
+          files: |
+            dist/FlClash-*-windows-amd64-portable.zip
+            dist/manifest.json
+            dist/FlClash-*-SHA256SUMS
